@@ -1,0 +1,12 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Exact UserDefaults migration flags in AIParser"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''^(?:/src/)?App/AIParser\.swift$''']
+regexes = ['''^(?:aiKeyMigrated_v056|asrDefaultDeepSeekMigrated_v061|asrDefaultQwenMigrated_v061)$''']

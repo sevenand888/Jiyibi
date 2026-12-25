@@ -1,0 +1,16 @@
+# sqlc pilot configuration (P1-5, 2026-12-22).
+# SQLite support in sqlc is still beta, so only settled CRUD lives in
+# internal/store/queries; everything else stays hand-written SQL.
+# Schema is the goose migrations directory (baseline is CREATE ... IF NOT
+# EXISTS only, so it doubles as the catalog). Regenerate after changing
+# queries or migrations: `sqlc generate` (scripts/check.sh verifies the
+# generated code is in sync when sqlc is installed).
+version: "2"
+sql:
+  - engine: "sqlite"
+    schema: "internal/store/migrations"
+    queries: "internal/store/queries"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/store/sqlcgen"

@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.swift text eol=lf
+*.go text eol=lf
+*.sh text eol=lf
+*.sql text eol=lf
+*.md text eol=lf
+*.plist text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.png binary
+/LICENSE -text
+/LICENSES/** -text

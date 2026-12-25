@@ -1,0 +1,359 @@
+[
+  {
+    "ecosystem": "Swift",
+    "module": "CoreXLSX",
+    "version": "0.14.2",
+    "revision": "1391f3832ea2eeee5186ea8abb81ea49ed0609cc",
+    "license": "Apache-2.0",
+    "source": "https://github.com/CoreOffice/CoreXLSX/tree/1391f3832ea2eeee5186ea8abb81ea49ed0609cc",
+    "files": [
+      "LICENSES/swift/CoreXLSX/LICENSE.md"
+    ],
+    "sha256": {
+      "LICENSES/swift/CoreXLSX/LICENSE.md": "b65a1ef083b6dd921118c8f7988e0aaea15792108aae2b564d226c244fab423a"
+    }
+  },
+  {
+    "ecosystem": "Swift",
+    "module": "GRDB.swift",
+    "version": "7.12.1",
+    "revision": "ba709ef3c4976c5bde0eea7e997d6a7e31ac1c8d",
+    "license": "MIT",
+    "source": "https://github.com/groue/GRDB.swift/tree/ba709ef3c4976c5bde0eea7e997d6a7e31ac1c8d",
+    "files": [
+      "LICENSES/swift/GRDB.swift/LICENSE",
+      "LICENSES/swift/GRDB.swift/SQLiteCustom/src/LICENSE",
+      "LICENSES/swift/GRDB.swift/SQLiteCustom/src/sqlite/LICENSE.md",
+      "LICENSES/swift/GRDB.swift/SQLiteCustom/src/sqlite/autoconf/tea/license.terms"
+    ],
+    "sha256": {
+      "LICENSES/swift/GRDB.swift/LICENSE": "9853f9dce81365fcc1d9b46004633354450164b8d17904e92e80c444545f7e87",
+      "LICENSES/swift/GRDB.swift/SQLiteCustom/src/LICENSE": "9026fbc28342614a2da7a7fc3eec7189b2a5f9a84fcd9bf143383686bcefa752",
+      "LICENSES/swift/GRDB.swift/SQLiteCustom/src/sqlite/LICENSE.md": "9c6479123f32a1ed50d9a0af203dfe8972e65035b0cdeef436b5f8d0924517fe",
+      "LICENSES/swift/GRDB.swift/SQLiteCustom/src/sqlite/autoconf/tea/license.terms": "66e056b6e8687f32af30d5187611b98b12a8f46f07aaf62f43585f276e8f0ac9"
+    }
+  },
+  {
+    "ecosystem": "Swift",
+    "module": "SFSafeSymbols",
+    "version": "7.0.0",
+    "revision": "e01b3d4f861412f8dcee8d93c417d2c2b0cdfd77",
+    "license": "MIT",
+    "source": "https://github.com/SFSafeSymbols/SFSafeSymbols/tree/e01b3d4f861412f8dcee8d93c417d2c2b0cdfd77",
+    "files": [
+      "LICENSES/swift/SFSafeSymbols/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/swift/SFSafeSymbols/LICENSE": "bd112af7d857ae6e9143dd13186f043325d43e72e430a172c297c9e02b053768"
+    }
+  },
+  {
+    "ecosystem": "Swift",
+    "module": "SFSymbolsPickerForSwiftUI",
+    "version": "1.1.0",
+    "revision": "cc982571dc28c62dedf9f2514a20a0ae5261a62d",
+    "license": "MIT",
+    "source": "https://github.com/alessiorubicini/SFSymbolsPickerForSwiftUI/tree/cc982571dc28c62dedf9f2514a20a0ae5261a62d",
+    "files": [
+      "LICENSES/swift/SFSymbolsPickerForSwiftUI/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/swift/SFSymbolsPickerForSwiftUI/LICENSE": "3ab59633d960eb70358f59c55bad13c95fdf3b8dcaabd37104ca68fad797e205"
+    }
+  },
+  {
+    "ecosystem": "Swift",
+    "module": "XMLCoder",
+    "version": "0.14.0",
+    "revision": "ca932442d7481700f5434a7b138c47dd42d9902b",
+    "license": "MIT",
+    "source": "https://github.com/maxdesiatov/XMLCoder/tree/ca932442d7481700f5434a7b138c47dd42d9902b",
+    "files": [
+      "LICENSES/swift/XMLCoder/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/swift/XMLCoder/LICENSE": "18216276af48fd3367198d5f535e8ed106d6b14af055ed058d426d757802086b"
+    }
+  },
+  {
+    "ecosystem": "Swift",
+    "module": "ZIPFoundation",
+    "version": "0.9.21",
+    "revision": "e7048f0569f0ba37df26f8357f560b9d25e9a284",
+    "license": "MIT",
+    "source": "https://github.com/weichsel/ZIPFoundation/tree/e7048f0569f0ba37df26f8357f560b9d25e9a284",
+    "files": [
+      "LICENSES/swift/ZIPFoundation/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/swift/ZIPFoundation/LICENSE": "a1b3078a6d85d20b533ac9861f409f06f5f06b7b13ffd1b63d2734eb489ced83"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/aliyun/alibabacloud-oss-go-sdk-v2",
+    "version": "v1.6.2",
+    "license": "Apache-2.0",
+    "source": "https://proxy.golang.org/github.com/aliyun/alibabacloud-oss-go-sdk-v2/@v/v1.6.2.zip",
+    "files": [
+      "LICENSES/go/github.com/aliyun/alibabacloud-oss-go-sdk-v2@v1.6.2/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/aliyun/alibabacloud-oss-go-sdk-v2@v1.6.2/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/caarlos0/env/v11",
+    "version": "v11.4.2",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/github.com/caarlos0/env/v11/@v/v11.4.2.zip",
+    "files": [
+      "LICENSES/go/github.com/caarlos0/env/v11@v11.4.2/LICENSE.md"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/caarlos0/env/v11@v11.4.2/LICENSE.md": "95e283476b9c660ebca2bb1fcb8132edbf5c55608e6128b7b35dbbc471eac8ff"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/pressly/goose/v3",
+    "version": "v3.30.2",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/github.com/pressly/goose/v3/@v/v3.30.2.zip",
+    "files": [
+      "LICENSES/go/github.com/pressly/goose/v3@v3.30.2/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/pressly/goose/v3@v3.30.2/LICENSE": "f23985556a879c0e68bb4e136ee4b88a550d26fa33db77a65d76b721c93093ef"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/sashabaranov/go-openai",
+    "version": "v1.44.0",
+    "license": "Apache-2.0",
+    "source": "https://proxy.golang.org/github.com/sashabaranov/go-openai/@v/v1.44.0.zip",
+    "files": [
+      "LICENSES/go/github.com/sashabaranov/go-openai@v1.44.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/sashabaranov/go-openai@v1.44.0/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/theory/jsonpath",
+    "version": "v0.20.0",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/github.com/theory/jsonpath/@v/v0.20.0.zip",
+    "files": [
+      "LICENSES/go/github.com/theory/jsonpath@v0.20.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/theory/jsonpath@v0.20.0/LICENSE": "1238540fad4aad9dd57c6706b4ee9c9fb683c0c7f33adc47eb31ad0a1b9a1ae1"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "modernc.org/sqlite",
+    "version": "v1.64.0",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/modernc.org/sqlite/@v/v1.64.0.zip",
+    "files": [
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE",
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE-3RD-PARTY.md",
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE-SQLITE",
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE-SQLITE_VEC"
+    ],
+    "sha256": {
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE": "c6fe05491a60ae13bcd223088d2705e36dede24e5587226231d2459ada5c4822",
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE-3RD-PARTY.md": "f4a00ade8f4057ab0ea49097d9c459df8559fcf10ca78da0c950343fb7428d37",
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE-SQLITE": "8438c9c89b849131ead81d5435cb97fcf052df5b0b286dda8a2d4c29e6cb3fd0",
+      "LICENSES/go/modernc.org/sqlite@v1.64.0/LICENSE-SQLITE_VEC": "6ce72bbe12d975bd5286e5ab0a064c069693300c47bccbc57bec18485f1621ea"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/dustin/go-humanize",
+    "version": "v1.1.0",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/github.com/dustin/go-humanize/@v/v1.1.0.zip",
+    "files": [
+      "LICENSES/go/github.com/dustin/go-humanize@v1.1.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/dustin/go-humanize@v1.1.0/LICENSE": "a973b4498c13eb74baa2a8e5c351426a6826f2fcdd909916dbe53ee2e755fd71"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/google/uuid",
+    "version": "v1.6.0",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/github.com/google/uuid/@v/v1.6.0.zip",
+    "files": [
+      "LICENSES/go/github.com/google/uuid@v1.6.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/google/uuid@v1.6.0/LICENSE": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/mattn/go-isatty",
+    "version": "v0.0.24",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/github.com/mattn/go-isatty/@v/v0.0.24.zip",
+    "files": [
+      "LICENSES/go/github.com/mattn/go-isatty@v0.0.24/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/mattn/go-isatty@v0.0.24/LICENSE": "08eab1118c80885fa1fa6a6dd7303f65a379fcb3733e063d20d1bbc2c76e6fa1"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/mfridman/interpolate",
+    "version": "v0.2.0",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/github.com/mfridman/interpolate/@v/v0.2.0.zip",
+    "files": [
+      "LICENSES/go/github.com/mfridman/interpolate@v0.2.0/LICENSE.txt"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/mfridman/interpolate@v0.2.0/LICENSE.txt": "21408182c12c98d402fa38a8b678560dc63fd6bada5a0017722883e4b79e6620"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/ncruces/go-strftime",
+    "version": "v1.1.0",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/github.com/ncruces/go-strftime/@v/v1.1.0.zip",
+    "files": [
+      "LICENSES/go/github.com/ncruces/go-strftime@v1.1.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/ncruces/go-strftime@v1.1.0/LICENSE": "38ae43959daf953a393a585b2988672cb65a5a541aca0d0be5e72595a0a16883"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "github.com/remyoudompheng/bigfft",
+    "version": "v0.0.0-20230129092748-24d4a6f8daec",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/github.com/remyoudompheng/bigfft/@v/v0.0.0-20230129092748-24d4a6f8daec.zip",
+    "files": [
+      "LICENSES/go/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec/LICENSE": "dd26a7abddd02e2d0aba97805b31f248ef7835d9e10da289b22e3b8ab78b324d"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "go.uber.org/multierr",
+    "version": "v1.11.0",
+    "license": "MIT",
+    "source": "https://proxy.golang.org/go.uber.org/multierr/@v/v1.11.0.zip",
+    "files": [
+      "LICENSES/go/go.uber.org/multierr@v1.11.0/LICENSE.txt"
+    ],
+    "sha256": {
+      "LICENSES/go/go.uber.org/multierr@v1.11.0/LICENSE.txt": "dcdabe03bef2382a130640d1c3a4cd5ec42aba1035095c38272fde694eb72405"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "golang.org/x/sync",
+    "version": "v0.25.0",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/golang.org/x/sync/@v/v0.25.0.zip",
+    "files": [
+      "LICENSES/go/golang.org/x/sync@v0.25.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/golang.org/x/sync@v0.25.0/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "golang.org/x/sys",
+    "version": "v0.50.0",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/golang.org/x/sys/@v/v0.50.0.zip",
+    "files": [
+      "LICENSES/go/golang.org/x/sys@v0.50.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/golang.org/x/sys@v0.50.0/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "golang.org/x/time",
+    "version": "v0.4.0",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/golang.org/x/time/@v/v0.4.0.zip",
+    "files": [
+      "LICENSES/go/golang.org/x/time@v0.4.0/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/golang.org/x/time@v0.4.0/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "modernc.org/libc",
+    "version": "v1.80.2",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/modernc.org/libc/@v/v1.80.2.zip",
+    "files": [
+      "LICENSES/go/modernc.org/libc@v1.80.2/LICENSE",
+      "LICENSES/go/modernc.org/libc@v1.80.2/LICENSE-3RD-PARTY.md",
+      "LICENSES/go/modernc.org/libc@v1.80.2/testdata/nsz.repo.hu/libc-test/COPYRIGHT",
+      "LICENSES/go/modernc.org/libc@v1.80.2/testdata/nsz.repo.hu/libc-test/src/math/crlibm/COPYING"
+    ],
+    "sha256": {
+      "LICENSES/go/modernc.org/libc@v1.80.2/LICENSE": "95ff867eb55a56935fa7492406cfa953fb7c13ca73f4c0a86ae05756b4605600",
+      "LICENSES/go/modernc.org/libc@v1.80.2/LICENSE-3RD-PARTY.md": "f597097efe3d97021f89170746bd3a0fb9a8b6fb26b82043ed68a4e0283bee6c",
+      "LICENSES/go/modernc.org/libc@v1.80.2/testdata/nsz.repo.hu/libc-test/COPYRIGHT": "41b8f2e2706012eb534f89e72ff547308cb81dcb9acf077c40a9058a7c06088d",
+      "LICENSES/go/modernc.org/libc@v1.80.2/testdata/nsz.repo.hu/libc-test/src/math/crlibm/COPYING": "dcc100d4161cc0b7177545ab6e47216f84857cda3843847c792a25289852dcaa"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "modernc.org/mathutil",
+    "version": "v1.7.1",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/modernc.org/mathutil/@v/v1.7.1.zip",
+    "files": [
+      "LICENSES/go/modernc.org/mathutil@v1.7.1/LICENSE",
+      "LICENSES/go/modernc.org/mathutil@v1.7.1/mersenne/LICENSE"
+    ],
+    "sha256": {
+      "LICENSES/go/modernc.org/mathutil@v1.7.1/LICENSE": "bfa9bf72a72ca009fd62a8f84fca3dca67e51d93af96352723646599898b6cf5",
+      "LICENSES/go/modernc.org/mathutil@v1.7.1/mersenne/LICENSE": "c05630f9ca899ea094620d37daea6ba66f99adbf9268ea5fea9db607e1102bd9"
+    }
+  },
+  {
+    "ecosystem": "Go",
+    "module": "modernc.org/memory",
+    "version": "v1.12.1",
+    "license": "BSD-3-Clause",
+    "source": "https://proxy.golang.org/modernc.org/memory/@v/v1.12.1.zip",
+    "files": [
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE",
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE-GO",
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE-LOGO",
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE-MMAP-GO"
+    ],
+    "sha256": {
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE": "59895e669f48f168b6b858358f6005779cdf40a265f7828813061b56af67b496",
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE-GO": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE-LOGO": "5ae5bee3072a841376451b48d8cfcec7188e10543926d5870828d36c8a750dc5",
+      "LICENSES/go/modernc.org/memory@v1.12.1/LICENSE-MMAP-GO": "c2eba69f20d05414538c3a5df7694dde392e065ff70882e1625e90f5d6659fff"
+    }
+  }
+]

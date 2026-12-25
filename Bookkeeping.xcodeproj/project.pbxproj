@@ -1,0 +1,377 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+        D31000010000000000000001 /* Optional local shortcut */ = {
+            isa = PBXShellScriptBuildPhase;
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ();
+            outputPaths = ();
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "if [ -f \"${SRCROOT}/App/Jiyibi.shortcut\" ]; then\n  cp \"${SRCROOT}/App/Jiyibi.shortcut\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Jiyibi.shortcut\"\nfi\n";
+        };
+
+        D22000010000000000000004 /* CategoryComponentLicenses.txt in Resources */ = {isa = PBXBuildFile; fileRef = D22000020000000000000003; };
+        D22000020000000000000003 /* CategoryComponentLicenses.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = CategoryComponentLicenses.txt; sourceTree = "<group>"; };
+        D22000010000000000000003 /* SFSymbolsPicker in Frameworks */ = {isa = PBXBuildFile; productRef = D22000030000000000000001; };
+        D22000030000000000000001 /* SFSymbolsPicker */ = {isa = XCSwiftPackageProductDependency; package = D22000040000000000000001; productName = SFSymbolsPicker; };
+        D22000040000000000000001 /* SFSymbolsPickerForSwiftUI */ = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/alessiorubicini/SFSymbolsPickerForSwiftUI.git"; requirement = {kind = exactVersion; version = 1.1.0; }; };
+		97ABA99A570DB8688566700D /* BookkeepingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9BA6E272EFBA6A6D6C0ABE2; };
+		6B01576883CE32B3F4677E96 /* Core.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24F027BB5219B788610109EC; };
+		A2AA5B6EE7FF2F5F870AA572 /* Parser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A9B21EBB3CD0078A814D4F; };
+		ADB332C6007CBBC21990F3F5 /* AIParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C68F3E6928BB4C62D5CC0927; };
+		EE6867F09223F9F61F2AC984 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 673022EC0A1F76FC94F8EA56; };
+		D25000010000000000000001 /* ScreenshotQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = D25000020000000000000001; };
+		D28000010000000000000001 /* ScreenshotImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28000020000000000000001; };
+		D29000010000000000000001 /* ImagePasteSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D29000020000000000000001; };
+		D1F000010000000000000001 /* AppLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F000020000000000000001; };
+		D18000010000000000000001 /* AITransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D18000020000000000000001; };
+		D1C000010000000000000001 /* ViewHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000001; };
+		D1C000010000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000002; };
+		D1C000010000000000000003 /* HomeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000003; };
+		D1C000010000000000000004 /* TxViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000004; };
+		D1C000010000000000000005 /* StatsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000005; };
+		D1C000010000000000000006 /* SettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000006; };
+		D1C000010000000000000007 /* AISettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000007; };
+		D1C000010000000000000008 /* ChatViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1C000020000000000000008; };
+		D1A000010000000000000001 /* DiaryModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000001; };
+		D1A000010000000000000002 /* DiaryDB.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000002; };
+		D1A000010000000000000003 /* DiaryRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000003; };
+		D1A000010000000000000004 /* DiaryAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000004; };
+		D1A000010000000000000005 /* DiarySync.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000005; };
+		D1A000010000000000000006 /* DiaryExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000006; };
+		D1A000010000000000000007 /* DiaryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000007; };
+		D1E000010000000000000001 /* DiaryStoreLifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E000020000000000000001; };
+		D1E000010000000000000002 /* DiaryStoreCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E000020000000000000002; };
+		D1E000010000000000000003 /* DiaryStoreEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E000020000000000000003; };
+		D1E000010000000000000004 /* DiaryStoreSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E000020000000000000004; };
+		D1E000010000000000000005 /* DiaryStoreServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1E000020000000000000005; };
+		D1D000010000000000000001 /* DiaryPhotoViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D000020000000000000001; };
+		D1D000010000000000000002 /* DiaryVoiceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D000020000000000000002; };
+		D1D000010000000000000003 /* DiaryQuickBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D000020000000000000003; };
+		D1D000010000000000000004 /* DiaryRecordViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D000020000000000000004; };
+		D1D000010000000000000005 /* DiaryEntryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D000020000000000000005; };
+		D1D000010000000000000006 /* DiaryBookViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D000020000000000000006; };
+		D1D000010000000000000007 /* DiarySettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1D000020000000000000007; };
+		D1A000010000000000000009 /* DiaryPhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000009; };
+		D1A00001000000000000000A /* DiaryOSSUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A00002000000000000000A; };
+		D1A00001000000000000000B /* DiaryDigestViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A00002000000000000000B; };
+		D1A00001000000000000000C /* CategorySystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A00002000000000000000C; };
+		D1A00001000000000000000D /* StatementImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A00002000000000000000D; };
+		D1A00001000000000000000E /* ChatCorrection.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A00002000000000000000E; };
+		D1A00001000000000000000F /* RecurringStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A00002000000000000000F; };
+		D1A000010000000000000010 /* TemplatesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000010; };
+		D1A000010000000000000011 /* AIModelCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000011; };
+		D1A000010000000000000012 /* AIMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000012; };
+		D1A000010000000000000013 /* CategoryRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000013; };
+		D1A000010000000000000014 /* PendingQueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000014; };
+		D1A000010000000000000015 /* FinanceAgentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000015; };
+		D22000010000000000000001 /* CategoryHierarchy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D22000020000000000000001; };
+		D22000010000000000000002 /* CategoryLearning.swift in Sources */ = {isa = PBXBuildFile; fileRef = D22000020000000000000002; };
+		D23000010000000000000001 /* CustomAIProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = D23000020000000000000001; };
+		D24000010000000000000001 /* TxSemantics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24000020000000000000001; };
+		D1A000010000000000000016 /* LiquidGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000020000000000000016; };
+		30871166680E52097765E99E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DA1C88A5832AA6AB8F1093D4; };
+		F9BA6E272EFBA6A6D6C0ABE2 /* BookkeepingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookkeepingApp.swift; sourceTree = "<group>"; };
+		24F027BB5219B788610109EC /* Core.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Core.swift; sourceTree = "<group>"; };
+		20A9B21EBB3CD0078A814D4F /* Parser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Parser.swift; sourceTree = "<group>"; };
+		C68F3E6928BB4C62D5CC0927 /* AIParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIParser.swift; sourceTree = "<group>"; };
+		673022EC0A1F76FC94F8EA56 /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
+		D25000020000000000000001 /* ScreenshotQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotQueue.swift; sourceTree = "<group>"; };
+		D28000020000000000000001 /* ScreenshotImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotImageStore.swift; sourceTree = "<group>"; };
+		D29000020000000000000001 /* ImagePasteSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePasteSupport.swift; sourceTree = "<group>"; };
+		D1F000020000000000000001 /* AppLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLog.swift; sourceTree = "<group>"; };
+		D18000020000000000000001 /* AITransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITransport.swift; sourceTree = "<group>"; };
+		D1C000020000000000000001 /* ViewHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewHelpers.swift; sourceTree = "<group>"; };
+		D1C000020000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		D1C000020000000000000003 /* HomeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViews.swift; sourceTree = "<group>"; };
+		D1C000020000000000000004 /* TxViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TxViews.swift; sourceTree = "<group>"; };
+		D1C000020000000000000005 /* StatsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViews.swift; sourceTree = "<group>"; };
+		D1C000020000000000000006 /* SettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViews.swift; sourceTree = "<group>"; };
+		D1C000020000000000000007 /* AISettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISettingsViews.swift; sourceTree = "<group>"; };
+		D1C000020000000000000008 /* ChatViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViews.swift; sourceTree = "<group>"; };
+		D1A000020000000000000001 /* DiaryModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryModels.swift; sourceTree = "<group>"; };
+		D1A000020000000000000002 /* DiaryDB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryDB.swift; sourceTree = "<group>"; };
+		D1A000020000000000000003 /* DiaryRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryRecorder.swift; sourceTree = "<group>"; };
+		D1A000020000000000000004 /* DiaryAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryAI.swift; sourceTree = "<group>"; };
+		D1A000020000000000000005 /* DiarySync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiarySync.swift; sourceTree = "<group>"; };
+		D1A000020000000000000006 /* DiaryExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryExporter.swift; sourceTree = "<group>"; };
+		D1A000020000000000000007 /* DiaryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStore.swift; sourceTree = "<group>"; };
+		D1E000020000000000000001 /* DiaryStoreLifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStoreLifecycle.swift; sourceTree = "<group>"; };
+		D1E000020000000000000002 /* DiaryStoreCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStoreCapture.swift; sourceTree = "<group>"; };
+		D1E000020000000000000003 /* DiaryStoreEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStoreEntry.swift; sourceTree = "<group>"; };
+		D1E000020000000000000004 /* DiaryStoreSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStoreSync.swift; sourceTree = "<group>"; };
+		D1E000020000000000000005 /* DiaryStoreServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryStoreServices.swift; sourceTree = "<group>"; };
+		D1D000020000000000000001 /* DiaryPhotoViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryPhotoViews.swift; sourceTree = "<group>"; };
+		D1D000020000000000000002 /* DiaryVoiceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryVoiceViews.swift; sourceTree = "<group>"; };
+		D1D000020000000000000003 /* DiaryQuickBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryQuickBar.swift; sourceTree = "<group>"; };
+		D1D000020000000000000004 /* DiaryRecordViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryRecordViews.swift; sourceTree = "<group>"; };
+		D1D000020000000000000005 /* DiaryEntryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryEntryViews.swift; sourceTree = "<group>"; };
+		D1D000020000000000000006 /* DiaryBookViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryBookViews.swift; sourceTree = "<group>"; };
+		D1D000020000000000000007 /* DiarySettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiarySettingsViews.swift; sourceTree = "<group>"; };
+		D1A000020000000000000009 /* DiaryPhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryPhotoStore.swift; sourceTree = "<group>"; };
+		D1A00002000000000000000A /* DiaryOSSUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryOSSUploader.swift; sourceTree = "<group>"; };
+		D1A00002000000000000000B /* DiaryDigestViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryDigestViews.swift; sourceTree = "<group>"; };
+		D1A00002000000000000000C /* CategorySystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategorySystem.swift; sourceTree = "<group>"; };
+		D1A00002000000000000000D /* StatementImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementImporter.swift; sourceTree = "<group>"; };
+		D1A00002000000000000000E /* ChatCorrection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatCorrection.swift; sourceTree = "<group>"; };
+		D1A00002000000000000000F /* RecurringStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecurringStore.swift; sourceTree = "<group>"; };
+		D1A000020000000000000010 /* TemplatesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TemplatesStore.swift; sourceTree = "<group>"; };
+		D1A000020000000000000011 /* AIModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIModelCatalog.swift; sourceTree = "<group>"; };
+		D1A000020000000000000012 /* AIMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIMode.swift; sourceTree = "<group>"; };
+		D1A000020000000000000013 /* CategoryRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryRules.swift; sourceTree = "<group>"; };
+		D1A000020000000000000014 /* PendingQueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingQueueView.swift; sourceTree = "<group>"; };
+		D1A000020000000000000015 /* FinanceAgentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceAgentView.swift; sourceTree = "<group>"; };
+		D22000020000000000000001 /* CategoryHierarchy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryHierarchy.swift; sourceTree = "<group>"; };
+		D22000020000000000000002 /* CategoryLearning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryLearning.swift; sourceTree = "<group>"; };
+		D23000020000000000000001 /* CustomAIProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomAIProfile.swift; sourceTree = "<group>"; };
+		D24000020000000000000001 /* TxSemantics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TxSemantics.swift; sourceTree = "<group>"; };
+		D1A000020000000000000016 /* LiquidGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlass.swift; sourceTree = "<group>"; };
+		DA1C88A5832AA6AB8F1093D4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F5BF48AA40CAD7891EB709FC /* Bookkeeping.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Bookkeeping.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4F6F5CC3FCCF73F75AE9CCF4 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (D22000010000000000000003 /* SFSymbolsPicker in Frameworks */, D16000010000000000000001 /* GRDB in Frameworks */, D17000010000000000000001 /* ZIPFoundation in Frameworks */, D17000010000000000000002 /* CoreXLSX in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
+		AB8D408CB1881C666AAC0831 /* App */ = {isa = PBXGroup; children = (D1F000020000000000000001 /* AppLog.swift */, D18000020000000000000001 /* AITransport.swift */, F9BA6E272EFBA6A6D6C0ABE2 /* BookkeepingApp.swift */, 24F027BB5219B788610109EC /* Core.swift */, 20A9B21EBB3CD0078A814D4F /* Parser.swift */, C68F3E6928BB4C62D5CC0927 /* AIParser.swift */, 673022EC0A1F76FC94F8EA56 /* Intents.swift */, D25000020000000000000001 /* ScreenshotQueue.swift */, D28000020000000000000001 /* ScreenshotImageStore.swift */, D29000020000000000000001 /* ImagePasteSupport.swift */, D1C000020000000000000001 /* ViewHelpers.swift */, D1C000020000000000000002 /* ContentView.swift */, D1C000020000000000000003 /* HomeViews.swift */, D1C000020000000000000004 /* TxViews.swift */, D1C000020000000000000005 /* StatsViews.swift */, D1C000020000000000000006 /* SettingsViews.swift */, D1C000020000000000000007 /* AISettingsViews.swift */, D1C000020000000000000008 /* ChatViews.swift */, D1A000020000000000000001 /* DiaryModels.swift */, D1A000020000000000000002 /* DiaryDB.swift */, D1A000020000000000000003 /* DiaryRecorder.swift */, D1A000020000000000000004 /* DiaryAI.swift */, D1A000020000000000000005 /* DiarySync.swift */, D1A000020000000000000006 /* DiaryExporter.swift */, D1A000020000000000000007 /* DiaryStore.swift */, D1E000020000000000000001 /* DiaryStoreLifecycle.swift */, D1E000020000000000000002 /* DiaryStoreCapture.swift */, D1E000020000000000000003 /* DiaryStoreEntry.swift */, D1E000020000000000000004 /* DiaryStoreSync.swift */, D1E000020000000000000005 /* DiaryStoreServices.swift */, D1D000020000000000000001 /* DiaryPhotoViews.swift */, D1D000020000000000000002 /* DiaryVoiceViews.swift */, D1D000020000000000000003 /* DiaryQuickBar.swift */, D1D000020000000000000004 /* DiaryRecordViews.swift */, D1D000020000000000000005 /* DiaryEntryViews.swift */, D1D000020000000000000006 /* DiaryBookViews.swift */, D1D000020000000000000007 /* DiarySettingsViews.swift */, D1A000020000000000000009 /* DiaryPhotoStore.swift */, D1A00002000000000000000A /* DiaryOSSUploader.swift */, D1A00002000000000000000B /* DiaryDigestViews.swift */, D1A00002000000000000000C /* CategorySystem.swift */, D1A00002000000000000000D /* StatementImporter.swift */, D1A00002000000000000000E /* ChatCorrection.swift */, D1A00002000000000000000F /* RecurringStore.swift */, D1A000020000000000000010 /* TemplatesStore.swift */, D1A000020000000000000011 /* AIModelCatalog.swift */, D1A000020000000000000012 /* AIMode.swift */, D1A000020000000000000013 /* CategoryRules.swift */, D1A000020000000000000014 /* PendingQueueView.swift */, D1A000020000000000000015 /* FinanceAgentView.swift */, D22000020000000000000001 /* CategoryHierarchy.swift */, D22000020000000000000002 /* CategoryLearning.swift */, D23000020000000000000001 /* CustomAIProfile.swift */, D24000020000000000000001 /* TxSemantics.swift */, D1A000020000000000000016 /* LiquidGlass.swift */, D22000020000000000000003 /* CategoryComponentLicenses.txt */, DA1C88A5832AA6AB8F1093D4 /* Assets.xcassets */); path = App; sourceTree = "<group>"; };
+		71D2E56247FE75C3DCE9B609 = {isa = PBXGroup; children = (AB8D408CB1881C666AAC0831 /* App */, D1B000030000000000000006 /* Tests */, F5BF48AA40CAD7891EB709FC /* Bookkeeping.app */, D1B000030000000000000002 /* BookkeepingTests.xctest */); sourceTree = "<group>"; };
+		42AEFBAE01D2DFD981F7DA7D /* Bookkeeping */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE605FB886C05338BCB3D533;
+			buildPhases = (F2AB5FB218DA8B84623F4557, 4F6F5CC3FCCF73F75AE9CCF4, 55B558C7EF820E6E00E5993B, D31000010000000000000001);
+			buildRules = ();
+			dependencies = ();
+			name = Bookkeeping;
+			packageProductDependencies = (
+				D22000030000000000000001 /* SFSymbolsPicker */,
+				D16000030000000000000001 /* GRDB */,
+				D17000030000000000000001 /* ZIPFoundation */,
+				D17000030000000000000002 /* CoreXLSX */,
+			);
+			productName = Bookkeeping;
+			productReference = F5BF48AA40CAD7891EB709FC;
+			productType = "com.apple.product-type.application";
+		};
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; TargetAttributes = { 42AEFBAE01D2DFD981F7DA7D = { CreatedOnToolsVersion = 16.0; }; D1B000030000000000000001 = { CreatedOnToolsVersion = 16.0; TestTargetID = 42AEFBAE01D2DFD981F7DA7D; }; }; };
+			buildConfigurationList = E9898A0EB58D6691901DFE9F;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh-Hans;
+			hasScannedForEncodings = 0;
+			knownRegions = (zh-Hans, Base);
+			mainGroup = 71D2E56247FE75C3DCE9B609;
+			packageReferences = (
+				D22000040000000000000001 /* SFSymbolsPickerForSwiftUI */,
+				D16000020000000000000001 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
+				D17000020000000000000001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				D17000020000000000000002 /* XCRemoteSwiftPackageReference "CoreXLSX" */,
+			);
+			productRefGroup = 71D2E56247FE75C3DCE9B609;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (42AEFBAE01D2DFD981F7DA7D, D1B000030000000000000001);
+		};
+		F2AB5FB218DA8B84623F4557 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D1F000010000000000000001, D18000010000000000000001, 97ABA99A570DB8688566700D, 6B01576883CE32B3F4677E96, A2AA5B6EE7FF2F5F870AA572, ADB332C6007CBBC21990F3F5, EE6867F09223F9F61F2AC984, D25000010000000000000001, D28000010000000000000001, D29000010000000000000001, D1C000010000000000000001, D1C000010000000000000002, D1C000010000000000000003, D1C000010000000000000004, D1C000010000000000000005, D1C000010000000000000006, D1C000010000000000000007, D1C000010000000000000008, D1A000010000000000000001, D1A000010000000000000002, D1A000010000000000000003, D1A000010000000000000004, D1A000010000000000000005, D1A000010000000000000006, D1A000010000000000000007, D1E000010000000000000001, D1E000010000000000000002, D1E000010000000000000003, D1E000010000000000000004, D1E000010000000000000005, D1D000010000000000000001, D1D000010000000000000002, D1D000010000000000000003, D1D000010000000000000004, D1D000010000000000000005, D1D000010000000000000006, D1D000010000000000000007, D1A000010000000000000009, D1A00001000000000000000A, D1A00001000000000000000B, D1A00001000000000000000C, D1A00001000000000000000D, D1A00001000000000000000E, D1A00001000000000000000F, D1A000010000000000000010, D1A000010000000000000011, D1A000010000000000000012, D1A000010000000000000013, D1A000010000000000000014, D1A000010000000000000015, D22000010000000000000001, D22000010000000000000002, D23000010000000000000001, D24000010000000000000001, D1A000010000000000000016); runOnlyForDeploymentPostprocessing = 0; };
+		55B558C7EF820E6E00E5993B /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (D22000010000000000000004, 30871166680E52097765E99E); runOnlyForDeploymentPostprocessing = 0; };
+		EDF2539783D433988A316B18 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			}; name = Debug; };
+		20E4CE03CB913D0E9181E6D4 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule;
+			}; name = Release; };
+		F03EF8C7A663353145393E86 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 32;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "记一笔";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = "";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "选择账单截图进行识别记账，或为日记添加生活照片";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.7.1;
+				PRODUCT_BUNDLE_IDENTIFIER = org.jiyibi.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			}; name = Debug; };
+		69EDF207E0F30E5220146C23 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 32;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "记一笔";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = "";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "选择账单截图进行识别记账，或为日记添加生活照片";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.7.1;
+				PRODUCT_BUNDLE_IDENTIFIER = org.jiyibi.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			}; name = Release; };
+		E9898A0EB58D6691901DFE9F = {isa = XCConfigurationList; buildConfigurations = (EDF2539783D433988A316B18, 20E4CE03CB913D0E9181E6D4); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CE605FB886C05338BCB3D533 = {isa = XCConfigurationList; buildConfigurations = (F03EF8C7A663353145393E86, 69EDF207E0F30E5220146C23); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		D1B000010000000000000001 /* ParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B000020000000000000001; };
+		D1B000010000000000000002 /* DiaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B000020000000000000002; };
+		D1B000010000000000000003 /* V055Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B000020000000000000003; };
+		D1B000010000000000000004 /* V060Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B000020000000000000004; };
+		D1B000010000000000000005 /* V061Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B000020000000000000005; };
+		D1B000010000000000000006 /* WorkCardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B000020000000000000006; };
+		D16000010000000000000002 /* DiaryDBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D16000020000000000000002; };
+		D16000010000000000000001 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = D16000030000000000000001 /* GRDB */; };
+		D17000010000000000000001 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = D17000030000000000000001 /* ZIPFoundation */; };
+		D17000010000000000000002 /* CoreXLSX in Frameworks */ = {isa = PBXBuildFile; productRef = D17000030000000000000002 /* CoreXLSX */; };
+		D17000010000000000000003 /* StatementImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17000020000000000000003; };
+		D18000010000000000000002 /* AITransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D18000020000000000000002; };
+		D19000010000000000000001 /* DiaryOSSTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19000020000000000000001; };
+		D19000010000000000000002 /* ServerSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19000020000000000000002; };
+		D23000010000000000000002 /* Build20AITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D23000020000000000000002; };
+		D24000010000000000000002 /* TxSemanticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24000020000000000000002; };
+		D26000010000000000000001 /* XiaoerDisabledTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D26000020000000000000001; };
+		D26000010000000000000002 /* Build26CameraToastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D26000020000000000000002; };
+		D27000010000000000000001 /* VoiceHoldStateMachineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D27000020000000000000001; };
+		D28000010000000000000002 /* Build28MultimodalScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28000020000000000000002; };
+		D29000010000000000000002 /* Build29ImagePasteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D29000020000000000000002; };
+		D30000010000000000000001 /* Build30InputAndVoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30000020000000000000001; };
+		D17000010000000000000004 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = D17000030000000000000003 /* ZIPFoundation */; };
+		D1B000020000000000000001 /* ParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParserTests.swift; sourceTree = "<group>"; };
+		D1B000020000000000000002 /* DiaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryTests.swift; sourceTree = "<group>"; };
+		D1B000020000000000000003 /* V055Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V055Tests.swift; sourceTree = "<group>"; };
+		D1B000020000000000000004 /* V060Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V060Tests.swift; sourceTree = "<group>"; };
+		D1B000020000000000000005 /* V061Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V061Tests.swift; sourceTree = "<group>"; };
+		D1B000020000000000000006 /* WorkCardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkCardsTests.swift; sourceTree = "<group>"; };
+		D16000020000000000000002 /* DiaryDBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryDBTests.swift; sourceTree = "<group>"; };
+		D17000020000000000000003 /* StatementImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatementImportTests.swift; sourceTree = "<group>"; };
+		D18000020000000000000002 /* AITransportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AITransportTests.swift; sourceTree = "<group>"; };
+		D19000020000000000000001 /* DiaryOSSTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiaryOSSTests.swift; sourceTree = "<group>"; };
+		D19000020000000000000002 /* ServerSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSyncTests.swift; sourceTree = "<group>"; };
+		D23000020000000000000002 /* Build20AITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build20AITests.swift; sourceTree = "<group>"; };
+		D24000020000000000000002 /* TxSemanticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TxSemanticsTests.swift; sourceTree = "<group>"; };
+		D26000020000000000000001 /* XiaoerDisabledTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaoerDisabledTests.swift; sourceTree = "<group>"; };
+		D26000020000000000000002 /* Build26CameraToastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build26CameraToastTests.swift; sourceTree = "<group>"; };
+		D27000020000000000000001 /* VoiceHoldStateMachineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceHoldStateMachineTests.swift; sourceTree = "<group>"; };
+		D28000020000000000000002 /* Build28MultimodalScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build28MultimodalScreenshotTests.swift; sourceTree = "<group>"; };
+		D29000020000000000000002 /* Build29ImagePasteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build29ImagePasteTests.swift; sourceTree = "<group>"; };
+		D30000020000000000000001 /* Build30InputAndVoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build30InputAndVoiceTests.swift; sourceTree = "<group>"; };
+		D1B000030000000000000002 /* BookkeepingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookkeepingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D1B000030000000000000006 /* Tests */ = {isa = PBXGroup; children = (D1B000020000000000000001, D1B000020000000000000002, D1B000020000000000000003, D1B000020000000000000004, D1B000020000000000000005, D16000020000000000000002 /* DiaryDBTests.swift */, D17000020000000000000003 /* StatementImportTests.swift */, D18000020000000000000002 /* AITransportTests.swift */, D19000020000000000000001 /* DiaryOSSTests.swift */, D19000020000000000000002 /* ServerSyncTests.swift */, D1B000020000000000000006 /* WorkCardsTests.swift */, D23000020000000000000002 /* Build20AITests.swift */, D24000020000000000000002 /* TxSemanticsTests.swift */, D26000020000000000000001 /* XiaoerDisabledTests.swift */, D26000020000000000000002 /* Build26CameraToastTests.swift */, D27000020000000000000001 /* VoiceHoldStateMachineTests.swift */, D28000020000000000000002 /* Build28MultimodalScreenshotTests.swift */, D29000020000000000000002 /* Build29ImagePasteTests.swift */, D30000020000000000000001 /* Build30InputAndVoiceTests.swift */); path = Tests; sourceTree = "<group>"; };
+		D1B000030000000000000003 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (D1B000010000000000000001, D1B000010000000000000002, D1B000010000000000000003, D1B000010000000000000004, D1B000010000000000000005, D16000010000000000000002 /* DiaryDBTests.swift in Sources */, D17000010000000000000003 /* StatementImportTests.swift in Sources */, D18000010000000000000002 /* AITransportTests.swift in Sources */, D19000010000000000000001 /* DiaryOSSTests.swift in Sources */, D19000010000000000000002 /* ServerSyncTests.swift in Sources */, D1B000010000000000000006 /* WorkCardsTests.swift in Sources */, D23000010000000000000002 /* Build20AITests.swift in Sources */, D24000010000000000000002 /* TxSemanticsTests.swift in Sources */, D26000010000000000000001 /* XiaoerDisabledTests.swift in Sources */, D26000010000000000000002 /* Build26CameraToastTests.swift in Sources */, D27000010000000000000001 /* VoiceHoldStateMachineTests.swift in Sources */, D28000010000000000000002 /* Build28MultimodalScreenshotTests.swift in Sources */, D29000010000000000000002 /* Build29ImagePasteTests.swift in Sources */, D30000010000000000000001 /* Build30InputAndVoiceTests.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
+		D1B000030000000000000004 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (D17000010000000000000004 /* ZIPFoundation in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
+		D1B000030000000000000005 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D1B00003000000000000000B /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */; proxyType = 1; remoteGlobalIDString = 42AEFBAE01D2DFD981F7DA7D; remoteInfo = Bookkeeping; };
+		D1B00003000000000000000A /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 42AEFBAE01D2DFD981F7DA7D /* Bookkeeping */; targetProxy = D1B00003000000000000000B; };
+		D1B000030000000000000001 /* BookkeepingTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D1B000030000000000000007;
+			buildPhases = (D1B000030000000000000003, D1B000030000000000000004, D1B000030000000000000005);
+			buildRules = ();
+			dependencies = (D1B00003000000000000000A);
+			name = BookkeepingTests;
+			packageProductDependencies = (
+				D17000030000000000000003 /* ZIPFoundation */,
+			);
+			productName = BookkeepingTests;
+			productReference = D1B000030000000000000002;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D1B000030000000000000008 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.jiyibi.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Bookkeeping.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bookkeeping";
+			}; name = Debug; };
+		D1B000030000000000000009 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = org.jiyibi.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Bookkeeping.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Bookkeeping";
+			}; name = Release; };
+		D1B000030000000000000007 = {isa = XCConfigurationList; buildConfigurations = (D1B000030000000000000008, D1B000030000000000000009); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		D16000020000000000000001 /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/groue/GRDB.swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.12.1;
+			};
+		};
+		D16000030000000000000001 /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D16000020000000000000001 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
+			productName = GRDB;
+		};
+		D17000020000000000000001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.9.21;
+			};
+		};
+		D17000030000000000000001 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D17000020000000000000001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+		D17000030000000000000003 /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D17000020000000000000001 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+		D17000020000000000000002 /* XCRemoteSwiftPackageReference "CoreXLSX" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/CoreOffice/CoreXLSX.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.14.2;
+			};
+		};
+		D17000030000000000000002 /* CoreXLSX */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D17000020000000000000002 /* XCRemoteSwiftPackageReference "CoreXLSX" */;
+			productName = CoreXLSX;
+		};
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595;
+}

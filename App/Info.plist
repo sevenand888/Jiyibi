@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>CFBundleDisplayName</key><string>记一笔</string>
+	<key>CFBundleURLTypes</key>
+	<array><dict>
+		<key>CFBundleURLName</key><string>org.jiyibi.app</string>
+		<key>CFBundleURLSchemes</key><array><string>jiyibi</string></array>
+	</dict></array>
+	<key>NSPhotoLibraryUsageDescription</key><string>选择账单截图进行识别记账，或为日记添加生活照片</string>
+	<key>NSCameraUsageDescription</key><string>用于拍摄照片并添加到当天日记</string>
+	<key>NSMicrophoneUsageDescription</key><string>用于录制语音日记并转写为文字，录音仅作临时文件，确认保存前不会上传到日记服务器</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>在「省钱」模式下使用本机离线语音识别转写语音记账与日记，音频不会离开手机</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>org.jiyibi.app.screenshot-queue</string></array>
+	<key>UIBackgroundModes</key>
+	<array><string>processing</string></array>
+	<key>UIApplicationSceneManifest</key>
+	<dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+	<key>UILaunchStoryboardName</key><string></string>
+	<key>UISupportedInterfaceOrientations</key>
+	<array><string>UIInterfaceOrientationPortrait</string></array>
+</dict>
+</plist>
