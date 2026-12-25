@@ -768,12 +768,15 @@ private struct SupportAuthorSettingsSubpage: View {
                 Button {
                     copy(wechat, message: "微信号已复制")
                 } label: {
-                    LabeledContent {
-                        Label(wechat, systemImage: "doc.on.doc")
-                    } label: {
+                    HStack {
                         Text("微信")
                             .foregroundStyle(.primary)
+                        Spacer(minLength: 12)
+                        Text(wechat)
+                        Image(systemName: "doc.on.doc")
                     }
+                    .frame(minHeight: 28)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel("复制微信号 \(wechat)")
                 .accessibilityHint("轻点复制到剪贴板")
@@ -781,13 +784,16 @@ private struct SupportAuthorSettingsSubpage: View {
                 Button {
                     copy(email, message: "邮箱已复制")
                 } label: {
-                    LabeledContent {
+                    HStack {
+                        Text("邮箱")
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 12)
                         Text(verbatim: email)
                             .multilineTextAlignment(.trailing)
-                    } label: {
-                        Label("邮箱", systemImage: "doc.on.doc")
-                            .foregroundStyle(.primary)
+                        Image(systemName: "doc.on.doc")
                     }
+                    .frame(minHeight: 28)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityLabel("复制邮箱 \(email)")
                 .accessibilityHint("轻点复制到剪贴板")
