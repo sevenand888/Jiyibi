@@ -8,90 +8,45 @@
 
 **记下日常，看见成长。**
 
-记一笔把账本和日记放在一起。买了什么、花了多少，顺手留下一句当时发生的事。以后翻回来，数字旁边还有生活。
+买了一杯咖啡，记下一笔开销；和朋友聊了一个下午，也想留下几句话。
 
-这是一个原生 SwiftUI iPhone App。本地账本和日记打开就能用，不用注册账号；需要 AI、同步或照片云存储时，再接入自己的服务。
+记一笔把账本和日记放在一起。花了多少钱、当天做了什么，可以顺手记在同一个地方。以后翻回来，数字旁边还有生活。
 
-## 平时怎么用
+[下载最新版](https://github.com/sevenand888/Jiyibi/releases/latest) · [使用与部署指南](docs/GUIDE.zh-CN.md) · [反馈问题](https://github.com/sevenand888/Jiyibi/issues)
 
-- **随手记账。** 手动填、说一句话，或用快捷指令识别账单截图。AI 或已有规则识别成功后直接入账，并发一条本地通知；解析失败可以手动处理。
-- **把零碎的一天留下来。** 日记可以写文字、录语音、加照片，再把当天的片段整理成一篇稿子。
-- **想看清开销时，有账本可翻。** 预算、自定义账期、收支统计、固定收支、模板和账单导入都在。也可以向 AI 提问，按账本快照查一查。
-- **分类按自己的习惯来。** 餐饮下面可以再选早、中、晚餐，新增分类可以选归属和图标。手动纠正会形成优先使用的本地规则，规则也能停用或删除。
+## 少填一点，多留下一点
 
-省钱模式和本地 OCR 兜底识别出的截图会先让你确认。保存失败会保留原图，同一任务重试沿用原交易身份。
+想记账时，可以手动填，也可以说一句话、发一张账单截图。AI 或已有规则识别成功后直接入账，完成时给你一条通知；没识别清楚的，再手动处理。
 
-## 下载与安装
+想写日记时，不必等到晚上凑出一整篇。先留下一句话、一段语音或几张照片，再把零散片段整理成当天的稿子。
 
-[Releases](https://github.com/sevenand888/Jiyibi/releases) 提供开源版 IPA、Linux 服务端程序和文件校验值。IPA 未签名，需要用自己的签名方式安装。
+## 账本按你的习惯来
 
-App 支持 **iOS 17 及以上**。iOS 26 使用 Apple 官方玻璃效果，旧系统使用兼容材质。自行构建需要 macOS、**Xcode 26 或更新版本和 iOS 26 SDK**：
+- 自定义账期与预算，看看钱花在了哪里。
+- 固定收支和常用模板，少做重复的事。
+- 分类可以分层，餐饮下再选早、中、晚餐；归属和图标都能自己调整。
+- 手动纠正过的分类会形成本地规则，能查看、停用和删除。
+- 账单可以导入，也可以向 AI 提问，按账本快照查一查。
 
-```sh
-xcodebuild -resolvePackageDependencies -project Bookkeeping.xcodeproj -scheme Bookkeeping
-xcodebuild build -project Bookkeeping.xcodeproj -scheme Bookkeeping \
-  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
-```
+## 记录先留在自己手里
 
-真机签名时选择自己的开发团队和唯一 Bundle ID，并同步调整 `App/Info.plist` 中的 URL 名称与后台任务标识；工程的示例身份是 `org.jiyibi.app`。
+本地账本和日记不用注册账号。需要 AI、账本同步、日记同步或照片云存储时，再连接自己选择的服务。
 
-## AI、语音和截图
+iPhone 端使用原生 SwiftUI，配上蓝色界面和 Apple 官方玻璃效果。服务端可以自部署，代码也可以自己修改。各功能的数据去向和配置方法写在[使用指南](docs/GUIDE.zh-CN.md#数据放在哪里)里。
 
-在设置里填入服务地址、API Key 和模型。App 支持 DeepSeek、千问及自定义兼容接口，聊天和语音可以使用不同的服务，不要求自建 new-api。
+## 我们想把它做成什么样
 
-自定义语音可选标准 `multipart /audio/transcriptions`，或接受 `input_audio` 的 `/chat/completions`。录音先转成文字，再交给聊天模型处理。所选服务、模型和音频格式需要匹配，配置通过短合成音频测试后才能启用；改配置后要重新测试。省钱模式保留 Apple 设备端识别，是否可用取决于设备和授权。
+一个可以长期用下去的个人记录工具。
 
-截图记账在「快捷指令」中组合「截屏」与记一笔的「截图记账」操作即可。想把自己的快捷指令打包进 App，也可以用模板：
+平时几秒钟就能记下，回头翻时又足够完整。账本帮你了解自己的开销，日记留下当时的想法和经历。日子一天天过去，这些小记录也能让你看见自己的变化。
 
-```sh
-bash scripts/sign_shortcut.sh org.jiyibi.app YOURTEAMID
-```
+我们会继续围绕这个方向打磨：让输入更省事，让 AI 更准确地理解你的意思，让记录更容易整理和回看。
 
-把 Bundle ID 和 Team ID 换成自己的签名信息，再构建 App。生成的 `App/Jiyibi.shortcut` 只留在本地；文件存在时工程才会打包它，设置页提供导入入口。
+如果你也在用记一笔，欢迎把遇到的问题和想要的功能告诉我们。
 
-## 要不要部署服务端
+## 开源与许可
 
-本地使用不需要。想同步时，账本可以接 [ezBookkeeping](https://github.com/mayswind/ezbookkeeping)，日记可以接仓库里的 Go 服务，两边分别设置。
-
-在仓库根目录创建服务配置：
-
-```sh
-cp server/diary/.env.example server/diary/.env
-```
-
-编辑 `.env`，设置一个足够长的随机 `DIARY_TOKEN`，然后启动：
-
-```sh
-docker compose -f server/diary/docker-compose.yml up -d --build
-docker compose -f server/diary/docker-compose.yml ps
-```
-
-默认端口只绑定 `127.0.0.1:18082`，数据和备份各用一个 Docker 卷。给 iPhone 配好可访问的 HTTPS 入口后，在 App 中填写服务地址和同一令牌。模型与 OSS 都可留空，基础日记同步照常运行。[服务端说明](server/diary/README.md) 介绍了配置、二进制运行和备份恢复。
-
-## 数据放在哪里
-
-本地账本和日记保存在手机上。使用 AI 时，请求内容会发给你配置的模型服务；照片 OSS、账本同步和日记同步分别设置。
-
-当前版本启用日记同步后，也会上传近期的日收支汇总，以及最多 500 笔包含商户和备注的近期交易明细。问账会另外发送本次账本快照，因此请连接自己信任的服务。
-
-服务端的只读资料 OSS 由小耳、iRecorder 导入、问账和周报共用，目前没有按用途拆开的授权开关。请使用这些功能都可读取的专用桶或目录。金额统计来自账本，外部资料用于补充上下文。
-
-## 参与开发
-
-代码在 `App/`、`Tests/` 和 `server/diary/`。Swift 依赖由工程的 `Package.resolved` 锁定，服务端需要 Go 1.27。
-
-```sh
-bash scripts/check.sh ios
-bash scripts/check.sh go
-```
-
-iOS 测试需要可用的 iPhone 模拟器，脚本优先选择已启动设备。Go 检查包含格式、`go vet`、`go test`，装有 sqlc 时还会检查生成代码。缺少工具而跳过的检查会在输出中标明。
-
-遇到问题可以提 [Issue](https://github.com/sevenand888/Jiyibi/issues)。描述操作步骤、系统和 App 版本就很有帮助；日志或截图请先去掉账单、日记和密钥等私人内容。
-
-## 许可
-
-[AGPL-3.0-only](LICENSE)，免费开源，允许商业使用。希望采用其他授权条件或闭源集成，请看 [商业授权](COMMERCIAL.md)。第三方组件保留各自许可，见 [第三方声明](THIRD_PARTY_NOTICES.md)。
+记一笔采用 [AGPL-3.0-only](LICENSE)，免费开源，允许商业使用。其他授权条件或闭源集成见[商业授权](COMMERCIAL.md)，依赖许可见[第三方声明](THIRD_PARTY_NOTICES.md)。构建、模型配置、快捷指令和服务部署请看[完整指南](docs/GUIDE.zh-CN.md)。
 
 ## Star 趋势
 
