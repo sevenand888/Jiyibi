@@ -48,6 +48,11 @@ iPhone 端使用原生 SwiftUI，配上蓝色界面和 Apple 官方玻璃效果�
 
 记一笔采用 [AGPL-3.0-only](LICENSE)，免费开源，允许商业使用。其他授权条件或闭源集成见[商业授权](COMMERCIAL.md)，依赖许可见[第三方声明](THIRD_PARTY_NOTICES.md)。构建、模型配置、快捷指令和服务部署请看[完整指南](docs/GUIDE.zh-CN.md)。
 
+## 联系我
+
+- 微信：`hs888p`
+- 邮箱：[sevenand888@gmail.com](mailto:sevenand888@gmail.com)
+
 ## Star 趋势
 
 <a href="https://www.star-history.com/#sevenand888/Jiyibi&Date">
@@ -55,4 +60,12 @@ iPhone 端使用原生 SwiftUI，配上蓝色界面和 Apple 官方玻璃效果�
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=sevenand888/Jiyibi&amp;type=Date&amp;theme=dark">
     <img alt="记一笔的 GitHub Star 历史" src="https://api.star-history.com/svg?repos=sevenand888/Jiyibi&amp;type=Date">
   </picture>
+</a>
+
+## 支持作者
+
+如果记一笔对你有帮助，欢迎请我喝杯咖啡。谢谢支持。
+
+<a href="App/Assets.xcassets/SupportAuthor.imageset/support-author.jpg">
+  <img src="App/Assets.xcassets/SupportAuthor.imageset/support-author.jpg" width="360" alt="作者的微信赞赏码，点击查看原图">
 </a>

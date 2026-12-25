@@ -46,6 +46,7 @@ enum SettingsRoute: Hashable {
     case diary
     case appearanceNotifications
     case about
+    case supportAuthor
     case categoryManager
     case recurringRules
     case templateManager
@@ -178,6 +179,15 @@ struct SettingsView: View {
                             summary: versionSummary
                         )
                     }
+
+                    NavigationLink(value: SettingsRoute.supportAuthor) {
+                        settingsRow(
+                            symbol: "heart",
+                            tint: AppGlassTheme.centerAccent,
+                            title: "支持作者",
+                            summary: "赞赏与联系"
+                        )
+                    }
                 }
                 .appGlassRowBackground()
             }
@@ -199,6 +209,8 @@ struct SettingsView: View {
                     AppearanceNotificationsSettingsSubpage(toast: toast)
                 case .about:
                     AboutSettingsSubpage(toast: toast)
+                case .supportAuthor:
+                    SupportAuthorSettingsSubpage(toast: toast)
                 case .categoryManager:
                     CategoryManagerSubpage(toast: toast)
                 case .recurringRules:
@@ -723,6 +735,79 @@ private struct AppearanceNotificationsSettingsSubpage: View {
             comps.minute = diaryStore.nightlyReminderMinute
             reminderTime = Calendar.current.date(from: comps) ?? Date()
         }
+    }
+}
+
+private struct SupportAuthorSettingsSubpage: View {
+    @ObservedObject var toast: SettingsToastController
+
+    private let wechat = "hs888p"
+    private let email = "sevenand888@gmail.com"
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(spacing: 16) {
+                    Image("SupportAuthor")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 360)
+                        .accessibilityLabel("作者赞赏码")
+
+                    Text("感谢你使用记一笔。你的支持，会帮助它持续成长。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+            .appGlassRowBackground()
+
+            Section("联系作者") {
+                Button {
+                    copy(wechat, message: "微信号已复制")
+                } label: {
+                    LabeledContent {
+                        Label(wechat, systemImage: "doc.on.doc")
+                    } label: {
+                        Text("微信")
+                            .foregroundStyle(.primary)
+                    }
+                }
+                .accessibilityLabel("复制微信号 \(wechat)")
+                .accessibilityHint("轻点复制到剪贴板")
+
+                Button {
+                    copy(email, message: "邮箱已复制")
+                } label: {
+                    LabeledContent {
+                        Text(verbatim: email)
+                            .multilineTextAlignment(.trailing)
+                    } label: {
+                        Label("邮箱", systemImage: "doc.on.doc")
+                            .foregroundStyle(.primary)
+                    }
+                }
+                .accessibilityLabel("复制邮箱 \(email)")
+                .accessibilityHint("轻点复制到剪贴板")
+
+                Link(destination: URL(string: "mailto:\(email)")!) {
+                    Label("发送邮件", systemImage: "envelope")
+                }
+            }
+            .appGlassRowBackground()
+        }
+        .appGlassListCanvas()
+        .floatingTabBarScrollClearance()
+        .navigationTitle("支持作者")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func copy(_ value: String, message: String) {
+        UIPasteboard.general.string = value
+        toast.show(message, ok: true)
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 }
 

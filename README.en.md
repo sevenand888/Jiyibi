@@ -48,6 +48,11 @@ If you use Jiyibi, we would like to hear what gets in your way and what you woul
 
 Jiyibi is free and open source under [AGPL-3.0-only](LICENSE), including commercial use under its terms. See [commercial licensing](COMMERCIAL.en.md) for other terms or closed-source integration, and [third-party notices](THIRD_PARTY_NOTICES.md) for dependency licenses. Building, model setup, Shortcuts, and server deployment are covered in the [full guide](docs/GUIDE.en.md).
 
+## Contact
+
+- WeChat: `hs888p`
+- Email: [sevenand888@gmail.com](mailto:sevenand888@gmail.com)
+
 ## Star history
 
 <a href="https://www.star-history.com/#sevenand888/Jiyibi&Date">
@@ -55,4 +60,12 @@ Jiyibi is free and open source under [AGPL-3.0-only](LICENSE), including commerc
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=sevenand888/Jiyibi&amp;type=Date&amp;theme=dark">
     <img alt="Jiyibi GitHub star history" src="https://api.star-history.com/svg?repos=sevenand888/Jiyibi&amp;type=Date">
   </picture>
+</a>
+
+## Support the author
+
+If Jiyibi has been useful to you, you can leave a tip. Thanks for helping me keep working on it.
+
+<a href="App/Assets.xcassets/SupportAuthor.imageset/support-author.jpg">
+  <img src="App/Assets.xcassets/SupportAuthor.imageset/support-author.jpg" width="360" alt="Author's WeChat tipping code; click for the full-size image">
 </a>
