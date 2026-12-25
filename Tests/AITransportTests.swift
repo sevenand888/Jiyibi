@@ -258,10 +258,11 @@ struct DirectASRTests {
                 let audio = try #require(content.first?["input_audio"] as? [String: Any])
                 #expect((audio["data"] as? String)?.hasPrefix("data:audio/wav;base64,") == true)
                 #expect(audio["format"] == nil)
-                return (Data(#"{"choices":[{"message":{"content":""}}]}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+                return (Data(#"{"choices":[{"message":{"content":"正在测试语音转文字的音频"}}]}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
         )
         #expect(result.success)
+        #expect(result.transcript == "正在测试语音转文字的音频")
     }
 
     @Test(arguments: [401, 429, 500, 400])
@@ -289,7 +290,7 @@ struct DirectASRTests {
         #expect(await count.value == 1)
     }
 
-    @Test func chatTestRejectsMissingContentAndAcceptsSilentEmptyContent() async {
+    @Test func chatTestRejectsMissingContentAndEmptyTranscriptAndRecommendsProtocol() async {
         let missing = await DiaryAI.testASRConnection(
             provider: .custom, baseURLOverride: "https://audio.example.invalid", modelOverride: "audio-model",
             apiKeyOverride: "synthetic-key", customASRProtocol: .chatCompletions,
@@ -305,7 +306,25 @@ struct DirectASRTests {
                 (Data(#"{"choices":[{"message":{"content":""}}]}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
             }
         )
-        #expect(empty.success)
+        #expect(!empty.success)
+        #expect(empty.message.contains(DiaryAI.asrTestNoTextMessage))
+
+        let matched = await DiaryAI.testASRConnection(
+            provider: .custom, baseURLOverride: "https://audio.example.invalid", modelOverride: "gemini-2.5-flash",
+            apiKeyOverride: "synthetic-key", customASRProtocol: .chatCompletions,
+            httpHandler: { request in
+                (Data(#"{"choices":[{"message":{"content":"正在测试语音转文字"}}]}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+        )
+        #expect(matched.success)
+        #expect(matched.transcript == "正在测试语音转文字")
+
+        #expect(CustomASRProtocol.recommended(forModel: "qwen3-omni-flash")?.protocolKind == .qwenChatCompletions)
+        #expect(CustomASRProtocol.recommended(forModel: "Gemini-2.5-Flash")?.protocolKind == .chatCompletions)
+        #expect(CustomASRProtocol.recommended(forModel: "whisper-1") == nil)
+        #expect(CustomASRProtocol.multipart.title == "官方转写接口")
+        #expect(CustomASRProtocol.chatCompletions.title == "聊天模型转写")
+        #expect(CustomASRProtocol.qwenChatCompletions.title == "千问 omni 专用")
     }
 }
 

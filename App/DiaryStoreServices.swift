@@ -72,21 +72,43 @@ extension DiaryStore {
     func markReportRead(_ report: DiaryAnalysisReport) {
         guard report.isUnread else { return }
         let now = Date()
+        let scope = DiaryDataConsentStore.normalizedScopeKey(for: serverURL) ?? ""
         Task {
             do {
-                try await db.markReportRead(id: report.id, readAt: now)
+                try await db.markReportReadWithOutbox(id: report.id, readAt: now, serverScope: scope)
                 await reloadFromDB()
-                let token = Keychain.get(DiarySyncClient.tokenKeychainKey).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !token.isEmpty {
-                    try? await DiarySyncClient.markReportRead(
-                        serverURL: serverURL,
-                        token: token,
-                        reportId: report.id,
-                        readAt: now
-                    )
-                }
+                await flushPendingReportReads()
             } catch {
                 showFeedback(error.localizedDescription, tone: .error)
+            }
+        }
+    }
+
+    func flushPendingReportReads() async {
+        let token = Keychain.get(DiarySyncClient.tokenKeychainKey).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty,
+              let scope = DiaryDataConsentStore.normalizedScopeKey(for: serverURL) else { return }
+        guard let pending = try? await db.fetchPendingReportReads(serverScope: scope), !pending.isEmpty else { return }
+        for item in pending {
+            do {
+                let readDate = Date(timeIntervalSince1970: Double(item.readAtMs) / 1000.0)
+                try await DiarySyncClient.markReportRead(
+                    serverURL: serverURL,
+                    token: token,
+                    reportId: item.reportId,
+                    readAt: readDate
+                )
+                try? await db.removePendingReportRead(serverScope: scope, reportId: item.reportId)
+            } catch {
+                try? await db.recordPendingReportReadFailure(
+                    serverScope: scope,
+                    reportId: item.reportId,
+                    error: error.localizedDescription
+                )
+                if case DiarySyncError.httpError(let code, _) = error, code == 401 || code == 403 {
+                    capabilityCache.invalidate(serverURL: serverURL, token: token)
+                    break
+                }
             }
         }
     }

@@ -1,0 +1,49 @@
+{
+  "cursor": 10,
+  "entries": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "day_key": "2026-12-20",
+      "created_at": 1766200000000,
+      "updated_at": 1766200005000,
+      "text": "合成测试日记正文。",
+      "raw_text": "合成测试日记正文",
+      "source": "text",
+      "mood": ["平静"],
+      "topics": ["日常"],
+      "people": [],
+      "linked_tx_ids": [],
+      "photos": [],
+      "revision": 2,
+      "deleted_at": null
+    }
+  ],
+  "daily_spending": [
+    {
+      "day_key": "2026-12-20",
+      "expense_cents": 3500,
+      "income_cents": 0,
+      "tx_count": 1,
+      "category_totals": {
+        "餐饮·午餐": 3500
+      }
+    }
+  ],
+  "recent_txs": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "day_key": "2026-12-20",
+      "tx_time": 1766203200000,
+      "type": "支出",
+      "amount_cents": 3500,
+      "category": "餐饮·午餐",
+      "merchant": "示例面馆",
+      "note": "番茄牛肉面",
+      "platform": "微信支付",
+      "source": "manual"
+    }
+  ],
+  "reports_since": 1766100000000,
+  "digest_cursor": 4,
+  "digests": []
+}

@@ -1,0 +1,54 @@
+{
+  "question": "本周餐饮花了多少？",
+  "history": [
+    {
+      "role": "user",
+      "content": "上周总支出是多少？"
+    },
+    {
+      "role": "assistant",
+      "content": "上周总支出为 ¥120.00。"
+    }
+  ],
+  "ledger_snapshot": {
+    "cycle_start": "2026-12-01",
+    "cycle_end": "2026-12-31",
+    "budget_yuan": 3000.0,
+    "ledger_timezone": "Asia/Shanghai",
+    "total_transactions": 2,
+    "included_transactions": 2,
+    "truncated": false,
+    "snapshot_at_ms": 1766203600000,
+    "completeness": "full_ledger",
+    "complete_start_day": "2026-12-01",
+    "complete_end_day": "2026-12-31",
+    "cycle_expense_cents": 5500,
+    "cycle_income_cents": 100000,
+    "transactions": [
+      {
+        "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "day_key": "2026-12-20",
+        "tx_time": 1766203200000,
+        "type": "支出",
+        "amount_cents": 3500,
+        "category": "餐饮·午餐",
+        "merchant": "示例面馆",
+        "note": "番茄牛肉面",
+        "platform": "微信支付",
+        "source": "manual"
+      },
+      {
+        "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "day_key": "2026-12-21",
+        "tx_time": 1766289600000,
+        "type": "支出",
+        "amount_cents": 2000,
+        "category": "餐饮·早餐",
+        "merchant": "示例包子铺",
+        "note": "豆浆包子",
+        "platform": "支付宝",
+        "source": "manual"
+      }
+    ]
+  }
+}

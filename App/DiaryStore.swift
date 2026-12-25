@@ -84,8 +84,12 @@ final class DiaryStore: ObservableObject {
 
     // MARK: - Sync Status
     @Published var serverURL: String {
-        didSet { UserDefaults.standard.set(serverURL, forKey: "diaryServerURL") }
+        didSet {
+            UserDefaults.standard.set(serverURL, forKey: "diaryServerURL")
+            dataConsent = consentStore.consent(for: serverURL)
+        }
     }
+    @Published var dataConsent: DiaryDataConsent = .allOff
     @Published var isSyncing: Bool = false
     @Published var lastSyncAt: Int64 = 0
     @Published var lastSyncMessage: String = ""
@@ -130,6 +134,9 @@ final class DiaryStore: ObservableObject {
 
 
     let db: DiaryDB
+    let capabilityCache = DiaryCapabilityCache()
+    let consentStore = DiaryDataConsentStore()
+    var activeSyncTask: Task<Void, Never>?
     var loaded = false
     var monitoringStarted = false
     var pathMonitor: NWPathMonitor?
@@ -150,7 +157,9 @@ final class DiaryStore: ObservableObject {
     init(db: DiaryDB = .shared) {
         self.db = db
         let savedURL = UserDefaults.standard.string(forKey: "diaryServerURL")
-        self.serverURL = (savedURL?.isEmpty == false) ? savedURL! : DiarySyncClient.defaultServerURL
+        let resolvedURL = (savedURL?.isEmpty == false) ? savedURL! : DiarySyncClient.defaultServerURL
+        self.serverURL = resolvedURL
+        self.dataConsent = consentStore.consent(for: resolvedURL)
         if UserDefaults.standard.object(forKey: "diaryRolloverHour") != nil {
             self.dayRolloverHour = DiaryCalendar.clampedRolloverHour(UserDefaults.standard.integer(forKey: "diaryRolloverHour"))
         } else {

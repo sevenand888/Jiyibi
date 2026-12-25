@@ -54,8 +54,8 @@ func TestGooseBaselineTakesOverLegacyDB(t *testing.T) {
 		t.Fatalf("read goose version: %v", err)
 	}
 	// Baseline (1) + iRecorder (2) + AI usage ledger (3) + disable Xiaoer bill candidates (4).
-	if version != 4 {
-		t.Fatalf("expected goose version 4, got %d", version)
+	if version != 8 {
+		t.Fatalf("expected goose version 8, got %d", version)
 	}
 	for _, table := range []string{"work_session_cards", "ai_usage"} {
 		var n int

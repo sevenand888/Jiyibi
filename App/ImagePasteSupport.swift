@@ -891,18 +891,29 @@ private struct PasteableInputTextViewRepresentable: UIViewRepresentable {
         }
 
         // Preserve Chinese Pinyin markedTextRange composition unless SwiftUI cleared
-        // an unfocused field (e.g. right after send()).
+        // an unfocused field (e.g. right after send()). Also never overwrite active
+        // typing with an echo/stale value from SwiftUI's async update cycle.
         let canClearUnfocused = text.isEmpty && !isFocused && !uiView.isFirstResponder
-        if uiView.text != text && (uiView.markedTextRange == nil || canClearUnfocused) {
+        let isEchoWhileEditing = uiView.isFirstResponder && text == context.coordinator.lastEmittedText
+        if uiView.text != text && (uiView.markedTextRange == nil || canClearUnfocused) && !isEchoWhileEditing {
+            let previousText = uiView.text ?? ""
             let previousRange = uiView.selectedRange
             uiView.text = text
+            context.coordinator.lastEmittedText = text
             let maxLoc = (text as NSString).length
-            let clamped = NSRange(location: min(previousRange.location, maxLoc), length: 0)
-            uiView.selectedRange = clamped
+            let nextLoc: Int
+            if previousText.isEmpty && !text.isEmpty && previousRange.location == 0 {
+                nextLoc = maxLoc
+            } else {
+                nextLoc = min(previousRange.location, maxLoc)
+            }
+            uiView.selectedRange = NSRange(location: nextLoc, length: 0)
             if text.isEmpty {
                 uiView.applyScrollBehavior(shouldScroll: false)
             }
             uiView.invalidateIntrinsicContentSize()
+        } else if uiView.text == text {
+            context.coordinator.lastEmittedText = text
         }
 
         if uiView.bounds.width > PasteableInputMetrics.minMeasuredWidth {
@@ -956,13 +967,16 @@ private struct PasteableInputTextViewRepresentable: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: PasteableInputTextViewRepresentable
+        var lastEmittedText: String
 
         init(parent: PasteableInputTextViewRepresentable) {
             self.parent = parent
+            self.lastEmittedText = parent.text
         }
 
         func textViewDidChange(_ textView: UITextView) {
             let next = textView.text ?? ""
+            lastEmittedText = next
             if parent.text != next {
                 parent.text = next
             }

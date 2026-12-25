@@ -142,6 +142,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /diary/ai-usage", s.auth(s.handleAIUsage))
 	mux.HandleFunc("GET /ai-usage", s.auth(s.handleAIUsage))
 
+	mux.HandleFunc("GET /diary/jobs/{id}", s.auth(s.handleGetJob))
+	mux.HandleFunc("GET /jobs/{id}", s.auth(s.handleGetJob))
+
 	return mux
 }
 
@@ -207,9 +210,27 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		irecorderInfo["last_import_status"] = is.LastImportState
 	}
 
+	instanceID, recoveryGen, err := s.store.InstanceIdentity(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":                      true,
-		"version":                 ServerVersion,
+		"ok":                  true,
+		"version":             ServerVersion,
+		"protocol_version":    ProtocolVersion,
+		"server_instance_id":  instanceID,
+		"recovery_generation": recoveryGen,
+		"capabilities":        s.capabilities(),
+		"data_policy": DataPolicy{
+			XiaoerImportEnabled:      s.importer != nil && s.importer.IsConfigured(),
+			IRecorderImportEnabled:   s.irecorder != nil && s.irecorder.IsConfigured(),
+			AnalyzeAllowExternalData: s.analyzer != nil && s.analyzer.ExternalDataEnabled(),
+			FinanceAllowOSS:          s.financeAgent != nil && s.financeAgent.OSSAllowed(),
+		},
+		"limits":                  s.limits(),
+		"paging":                  s.pagingLimits(),
 		"uptime_sec":              int64(time.Since(s.startedAt).Seconds()),
 		"entries_count":           stats.EntriesCount,
 		"digests_count":           stats.DigestsCount,
@@ -290,7 +311,7 @@ func (s *Server) handleMarkReportRead(w http.ResponseWriter, r *http.Request) {
 			readAtMs = body.ReadAt
 		}
 	}
-	found, err := s.store.MarkReportRead(r.Context(), id, readAtMs)
+	found, effectiveReadAt, reportSeq, err := s.store.MarkReportReadIdempotent(r.Context(), id, readAtMs)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -299,7 +320,7 @@ func (s *Server) handleMarkReportRead(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "report not found"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "read_at": readAtMs})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "read_at": effectiveReadAt, "report_seq": reportSeq})
 }
 
 func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
@@ -308,8 +329,10 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	_ = rc.SetWriteDeadline(time.Now().Add(16 * time.Minute))
 
 	var body struct {
-		PeriodEnd string `json:"period_end"`
-		Force     *bool  `json:"force"`
+		PeriodEnd      string `json:"period_end"`
+		Force          *bool  `json:"force"`
+		Async          bool   `json:"async"`
+		IdempotencyKey string `json:"idempotency_key"`
 	}
 	if r.Body != nil {
 		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&body)
@@ -317,6 +340,55 @@ func (s *Server) handleAnalyze(w http.ResponseWriter, r *http.Request) {
 	force := true
 	if body.Force != nil {
 		force = *body.Force
+	}
+	if body.Async {
+		nowMs := s.nowFunc().UnixMilli()
+		idem := strings.TrimSpace(body.IdempotencyKey)
+		if idem == "" {
+			idem = "weekly_analysis:" + strings.TrimSpace(body.PeriodEnd) + ":" + newJobID()
+		}
+		job, created, err := s.store.EnqueueJob(r.Context(), store.ServiceJob{
+			ID:             newJobID(),
+			JobType:        "weekly_analysis",
+			ScopeKey:       strings.TrimSpace(body.PeriodEnd),
+			IdempotencyKey: idem,
+			MaxAttempts:    2,
+		}, nowMs)
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		if created && s.analyzer != nil {
+			periodEnd := body.PeriodEnd
+			go func(jobID string) {
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+				defer cancel()
+				claimed, ok, err := s.store.ClaimJob(ctx, jobID, "api-async", 16*time.Minute, s.nowFunc().UnixMilli())
+				if err != nil || !ok {
+					return
+				}
+				_ = s.store.MarkJobPaidCallStarted(ctx, claimed.ID, claimed.LeaseOwner, claimed.LeaseVersion, s.nowFunc().UnixMilli())
+				res := s.analyzer.Run(ctx, s.nowFunc(), periodEnd, force)
+				status := store.JobStatusSucceeded
+				resultRef := ""
+				errCat := ""
+				errDetail := ""
+				if res.Report != nil {
+					resultRef = res.Report.ID
+				}
+				switch res.Status {
+				case analyzer.StatusSkippedExist, analyzer.StatusSkippedEmpty, analyzer.StatusSkippedNoKey:
+					status = store.JobStatusSkipped
+				case analyzer.StatusError:
+					status = store.JobStatusFailed
+					errCat = "analyze_error"
+					errDetail = res.Error
+				}
+				_ = s.store.CompleteJob(ctx, claimed.ID, claimed.LeaseOwner, claimed.LeaseVersion, status, resultRef, errCat, errDetail, 0, s.nowFunc().UnixMilli())
+			}(job.ID)
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "job_id": job.ID, "status": job.Status, "created": created})
+		return
 	}
 	res := s.analyzer.Run(r.Context(), s.nowFunc(), body.PeriodEnd, force)
 	code := http.StatusOK
@@ -587,6 +659,13 @@ func (s *Server) handleFinanceAsk(w http.ResponseWriter, r *http.Request) {
 	if err := json.Unmarshal(body, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, finance.AskResponse{OK: false, Status: "error", Error: "JSON 格式错误"})
 		return
+	}
+	if hdr := strings.TrimSpace(r.Header.Get("X-Request-Budget-Sec")); hdr != "" {
+		if sec, err := strconv.Atoi(hdr); err == nil && sec > 0 {
+			if req.BudgetSec == nil || sec < *req.BudgetSec {
+				req.BudgetSec = &sec
+			}
+		}
 	}
 	resp := s.financeAgent.Ask(r.Context(), req, s.nowFunc())
 	code := http.StatusOK

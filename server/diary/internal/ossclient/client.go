@@ -285,13 +285,44 @@ func (c *Client) normalizeAndCheckPrefix(raw string, allowEmpty bool) (string, e
 	return cleaned, nil
 }
 
+// WithScope returns a derived read-only client confined to subPrefix inside
+// the receiver's deployment prefix. It rejects traversal or sibling escapes.
+func (c *Client) WithScope(subPrefix string) (*Client, error) {
+	if c == nil {
+		return nil, nil
+	}
+	cleaned := strings.TrimLeft(strings.TrimSpace(subPrefix), "/")
+	if cleaned == "" {
+		return c, nil
+	}
+	if err := validatePath(cleaned, true); err != nil {
+		return nil, fmt.Errorf("invalid scoped oss prefix: %w", err)
+	}
+	cleaned = strings.TrimRight(cleaned, "/") + "/"
+	if c.prefix != "" && !strings.HasPrefix(cleaned, c.prefix) {
+		return nil, ErrOutOfPrefix
+	}
+	scoped := *c
+	scoped.prefix = cleaned
+	return &scoped, nil
+}
+
 // A listing response is untrusted metadata. Recheck each object and directory
-// against both the deployment scope and the prefix sent in this request.
+// against both the deployment scope and the segment boundary of requestedPrefix.
 func (c *Client) listKeyAllowed(key, requestedPrefix string) bool {
 	if validatePath(key, false) != nil {
 		return false
 	}
-	return strings.HasPrefix(key, c.prefix) && strings.HasPrefix(key, requestedPrefix)
+	if c.prefix != "" && !strings.HasPrefix(key, c.prefix) {
+		return false
+	}
+	if requestedPrefix != "" {
+		bound := strings.TrimRight(requestedPrefix, "/") + "/"
+		if key != strings.TrimRight(requestedPrefix, "/") && !strings.HasPrefix(key, bound) {
+			return false
+		}
+	}
+	return true
 }
 
 func strPtr(s string) *string { return &s }
@@ -308,6 +339,102 @@ func timeVal(t *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *t
+}
+
+// ListPageResult returns a single bounded listing page suitable for resumable
+// checkpointed scans over buckets exceeding maxListPages / maxItems.
+type ListPageResult struct {
+	Bucket     string
+	Prefix     string
+	Dirs       []string
+	Objects    []ObjectMeta
+	NextMarker string
+	Truncated  bool
+}
+
+// ListPage performs one bounded ListObjects call starting after marker.
+// Returns an error if the service returns a duplicate or regressed marker.
+func (c *Client) ListPage(ctx context.Context, opts ListOptions, marker string) (ListPageResult, error) {
+	prefix, err := c.normalizeAndCheckPrefix(opts.Prefix, true)
+	if err != nil {
+		return ListPageResult{}, err
+	}
+	maxKeys := opts.MaxItems
+	if maxKeys <= 0 || maxKeys > defaultListMaxKeys {
+		maxKeys = defaultListMaxKeys
+	}
+	req := &oss.ListObjectsRequest{
+		Bucket:  strPtr(c.bucket),
+		MaxKeys: int32(maxKeys),
+	}
+	if prefix != "" {
+		req.Prefix = strPtr(prefix)
+	}
+	if !opts.Recursive {
+		req.Delimiter = strPtr("/")
+	}
+	if marker != "" {
+		req.Marker = strPtr(marker)
+	}
+
+	parsed, err := c.sdk.ListObjects(ctx, req)
+	if err != nil {
+		return ListPageResult{}, c.opError("list", "", err)
+	}
+
+	out := ListPageResult{
+		Bucket:    c.bucket,
+		Prefix:    prefix,
+		Dirs:      make([]string, 0),
+		Objects:   make([]ObjectMeta, 0),
+		Truncated: parsed.IsTruncated,
+	}
+	dirSeen := make(map[string]struct{})
+	for _, cp := range parsed.CommonPrefixes {
+		p := strVal(cp.Prefix)
+		if p == "" || !c.listKeyAllowed(p, prefix) {
+			continue
+		}
+		if _, ok := dirSeen[p]; !ok {
+			dirSeen[p] = struct{}{}
+			out.Dirs = append(out.Dirs, p)
+		}
+	}
+	lastKey := ""
+	for _, obj := range parsed.Contents {
+		key := strVal(obj.Key)
+		lastKey = key
+		if !c.listKeyAllowed(key, prefix) {
+			continue
+		}
+		if strings.HasSuffix(key, "/") && obj.Size == 0 {
+			if !opts.Recursive && key != prefix {
+				if _, ok := dirSeen[key]; !ok {
+					dirSeen[key] = struct{}{}
+					out.Dirs = append(out.Dirs, key)
+				}
+			}
+			continue
+		}
+		out.Objects = append(out.Objects, ObjectMeta{
+			Key:          key,
+			Size:         obj.Size,
+			LastModified: timeVal(obj.LastModified),
+			ETag:         strings.Trim(strings.TrimSpace(strVal(obj.ETag)), `"`),
+			Readable:     IsAllowedTextKey(key),
+		})
+	}
+	if parsed.IsTruncated {
+		next := strVal(parsed.NextMarker)
+		if next == "" {
+			next = lastKey
+		}
+		if next == "" || (marker != "" && next <= marker) {
+			return ListPageResult{}, fmt.Errorf("oss list pagination failed: stalled or regressed marker %q (prev %q)", next, marker)
+		}
+		out.NextMarker = next
+	}
+	return out, nil
 }
 
 // List lists objects using OSS ListObjects (GET /?prefix=...&delimiter=...&marker=...&max-keys=...).

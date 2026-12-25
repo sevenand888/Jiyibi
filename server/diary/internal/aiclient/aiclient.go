@@ -12,6 +12,7 @@
 package aiclient
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -49,6 +50,9 @@ const maxResponseBytes = 2 << 20
 type Client struct {
 	provider    string
 	model       string
+	baseURL     string
+	apiKey      string
+	httpClient  *http.Client
 	sdk         *openai.Client
 	redact      func(string) string
 	detailLimit int
@@ -96,6 +100,9 @@ func New(provider, apiKey, baseURL, model string, httpClient *http.Client, redac
 	return &Client{
 		provider:    provider,
 		model:       model,
+		baseURL:     cfg.BaseURL,
+		apiKey:      apiKey,
+		httpClient:  httpClient,
 		sdk:         openai.NewClientWithConfig(cfg),
 		redact:      redact,
 		detailLimit: detailLimit,
@@ -135,7 +142,11 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []map[strin
 	if !strings.Contains(strings.ToLower(c.model), "reasoner") {
 		req.Temperature = temperature
 	}
-	if c.noThinking && c.provider == "qwen" {
+	// enable_thinking is a Qwen-only knob. The provider slot stays "qwen"
+	// even when QWEN_* points at a relay serving non-Qwen models (e.g.
+	// gpt-6.1-sol), and relays translate it to reasoning_effort, which
+	// GPT models reject together with tool calling on chat/completions.
+	if c.noThinking && c.provider == "qwen" && strings.Contains(strings.ToLower(c.model), "qwen") {
 		req.ChatTemplateKwargs = map[string]any{"enable_thinking": false}
 	}
 	if len(tools) > 0 {
@@ -151,7 +162,17 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []map[strin
 		req.ToolChoice = "none"
 	}
 
-	resp, err := c.sdk.CreateChatCompletion(ctx, req)
+	// go-openai v1.44 validates GPT-6 models client-side and rejects tool
+	// calling on chat/completions before any request is sent. The relay
+	// accepts it (verified by direct curl), so GPT-6 goes over raw HTTP
+	// with the identical payload.
+	var resp openai.ChatCompletionResponse
+	var err error
+	if isGPT6Model(c.model) {
+		resp, err = c.chatRaw(ctx, req)
+	} else {
+		resp, err = c.sdk.CreateChatCompletion(ctx, req)
+	}
 	if err != nil {
 		return Message{}, c.mapError(err)
 	}
@@ -175,6 +196,68 @@ func (c *Client) Chat(ctx context.Context, messages []Message, tools []map[strin
 		return Message{}, fmt.Errorf("%s returned empty choices", c.provider)
 	}
 	return fromSDKMessage(resp.Choices[0].Message), nil
+}
+
+func isGPT6Model(model string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(model)), "gpt-6")
+}
+
+// chatRaw posts the same chat-completion payload without the SDK's
+// client-side GPT-6 validation (see Chat). Errors keep the SDK shapes
+// mapError already handles, including structured {"error":{"message":...}}
+// extraction and response-size enforcement.
+func (c *Client) chatRaw(ctx context.Context, req openai.ChatCompletionRequest) (openai.ChatCompletionResponse, error) {
+	var out openai.ChatCompletionResponse
+	body, err := json.Marshal(req)
+	if err != nil {
+		return out, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, ChatCompletionsURL(c.baseURL), bytes.NewReader(body))
+	if err != nil {
+		return out, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	if c.apiKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.apiKey)
+	}
+	client := c.httpClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	httpResp, err := client.Do(httpReq)
+	if err != nil {
+		return out, err
+	}
+	defer httpResp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(httpResp.Body, maxResponseBytes+1))
+	if err != nil {
+		return out, err
+	}
+	truncated := len(raw) > maxResponseBytes
+	if truncated {
+		raw = raw[:maxResponseBytes]
+	}
+	if httpResp.StatusCode < 200 || httpResp.StatusCode >= 300 {
+		var errResp openai.ErrorResponse
+		if json.Unmarshal(raw, &errResp) == nil && errResp.Error != nil && strings.TrimSpace(errResp.Error.Message) != "" {
+			errResp.Error.HTTPStatusCode = httpResp.StatusCode
+			errResp.Error.HTTPStatus = httpResp.Status
+			return out, errResp.Error
+		}
+		return out, &openai.RequestError{
+			HTTPStatusCode: httpResp.StatusCode,
+			HTTPStatus:     httpResp.Status,
+			Body:           raw,
+		}
+	}
+	if truncated {
+		return out, fmt.Errorf("response body exceeded %d bytes", maxResponseBytes)
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 // mapError preserves the old transport's error wording and redaction:

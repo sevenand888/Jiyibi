@@ -38,5 +38,8 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err := s.ensureColumn(ctx, "diary_entries", "photos_json", "TEXT NOT NULL DEFAULT '[]'"); err != nil {
 		return err
 	}
+	if err := s.ensureInstanceMeta(ctx); err != nil {
+		return err
+	}
 	return nil
 }

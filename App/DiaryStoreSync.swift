@@ -267,8 +267,15 @@ extension DiaryStore {
             let syncState = try await db.fetchSyncState()
             let unsynced = try await db.fetchUnsyncedEntries()
             let unsyncedDigests = try await db.fetchUnsyncedDigests()
-            let spending = DiarySyncClient.buildDailySpendingSummaries(txs: LedgerStore.shared.txs, daysBack: 45)
-            let recentTxs = DiarySyncClient.buildRecentTxPayloads(txs: LedgerStore.shared.txs, daysBack: 45)
+            let consent = consentStore.consent(for: serverURL)
+            let ledgerReadable = LedgerStore.shared.canReadStorage
+            // Unconsented or unreadable financial payloads are omitted (key absent), never sent as clearing arrays.
+            let spending: [DiaryDailySpendingSummary]? = (consent.syncDailySpending && ledgerReadable)
+                ? DiarySyncClient.buildDailySpendingSummaries(txs: LedgerStore.shared.txs, daysBack: 45)
+                : nil
+            let recentTxs: [FinanceTxSyncPayload]? = (consent.syncRecentTxs && ledgerReadable)
+                ? DiarySyncClient.buildRecentTxPayloads(txs: LedgerStore.shared.txs, daysBack: 45)
+                : nil
 
             let resp = try await DiarySyncClient.sync(
                 serverURL: serverURL,
@@ -313,10 +320,14 @@ extension DiaryStore {
                 showFeedback("日记同步完成：\(lastSyncMessage)", tone: .success)
             }
             // Gated by PendingReviewStore.xiaoerBillCandidatesEnabled (default false by default).
+            await flushPendingReportReads()
             await refreshXiaoerCandidates(silent: true)
             // Pull iRecorder work-session cards for the diary's "上班干了啥" section.
             await refreshWorkCards(silent: true)
         } catch {
+            if case DiarySyncError.httpError(let code, _) = error, code == 401 || code == 403 {
+                capabilityCache.invalidate(serverURL: serverURL, token: token)
+            }
             AppLog.diary.error("diary sync failed domain=\(AppLog.domain(of: error), privacy: .public) code=\(AppLog.code(of: error), privacy: .public)")
             lastSyncSuccess = false
             lastSyncMessage = error.localizedDescription
@@ -334,11 +345,29 @@ extension DiaryStore {
         }
         do {
             let h = try await DiarySyncClient.health(serverURL: serverURL, token: token)
+            let negotiation = capabilityCache.update(health: h, serverURL: serverURL, token: token)
             lastHealth = h
             let keyHint = (h.deepseekConfigured == true) ? "周分析 Key 已就绪" : "周分析 Key 未配置（将自动跳过）"
-            showFeedback("连接正常 ✓（\(keyHint)）", tone: .success)
+            let protoHint = negotiation.mode == .v2 ? "协议 v2" : "协议 v1"
+            showFeedback("连接正常 ✓（\(protoHint)，\(keyHint)）", tone: .success)
         } catch {
+            if case DiarySyncError.httpError(let code, _) = error, code == 401 || code == 403 {
+                capabilityCache.invalidate(serverURL: serverURL, token: token)
+            }
             showFeedback(error.localizedDescription, tone: .error)
         }
+    }
+
+    func updateDataConsent(_ updated: DiaryDataConsent) {
+        consentStore.save(updated, for: serverURL)
+        dataConsent = consentStore.consent(for: serverURL)
+    }
+
+    func revokeAllFinanceDataSharing() {
+        activeSyncTask?.cancel()
+        activeSyncTask = nil
+        consentStore.revokeAll(for: serverURL)
+        dataConsent = consentStore.consent(for: serverURL)
+        showFeedback("已撤销当前服务器的财务数据共享授权", tone: .info)
     }
 }

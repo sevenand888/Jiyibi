@@ -164,3 +164,166 @@ func TestUsageHookReportsTokens(t *testing.T) {
 		t.Fatal("usage event time must be set")
 	}
 }
+
+func TestGPT6RawHTTPWithToolsAndNoThinking(t *testing.T) {
+	var gotPath, gotAuth, gotAccept string
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
+		gotAccept = r.Header.Get("Accept")
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &gotBody)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[{"id":"call_1","type":"function","function":{"name":"query_txs","arguments":"{\"limit\":5}"}}]}}],"usage":{"prompt_tokens":200,"completion_tokens":50,"total_tokens":250}}`))
+	}))
+	defer srv.Close()
+
+	var usageEvents []aiusage.Event
+	c := New("qwen", "SECRETKEY", srv.URL+"/v1/chat/completions", "gpt-6.1-sol", srv.Client(), redactSecret, 400).
+		WithNoThinking().
+		WithUsageHook("finance-agent", func(e aiusage.Event) { usageEvents = append(usageEvents, e) })
+	tools := []map[string]any{{
+		"type": "function",
+		"function": map[string]any{
+			"name":        "query_txs",
+			"description": "query",
+			"parameters":  map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+	}}
+	msg, err := c.Chat(context.Background(), []Message{{Role: "user", Content: "spent?"}}, tools, "auto", 0.2)
+	if err != nil {
+		t.Fatalf("gpt-6 raw chat: %v", err)
+	}
+	if gotPath != "/v1/chat/completions" {
+		t.Fatalf("unexpected path %q", gotPath)
+	}
+	if gotAuth != "Bearer SECRETKEY" || gotAccept != "application/json" {
+		t.Fatalf("unexpected headers auth=%q accept=%q", gotAuth, gotAccept)
+	}
+	if _, hasKwargs := gotBody["chat_template_kwargs"]; hasKwargs {
+		t.Fatalf("gpt-6 payload must not include chat_template_kwargs: %v", gotBody)
+	}
+	if gotBody["tool_choice"] != "auto" || gotBody["model"] != "gpt-6.1-sol" {
+		t.Fatalf("unexpected payload: %v", gotBody)
+	}
+	if len(msg.ToolCalls) != 1 || msg.ToolCalls[0].Function.Name != "query_txs" {
+		t.Fatalf("unexpected tool calls: %+v", msg.ToolCalls)
+	}
+	if len(usageEvents) != 1 || usageEvents[0].TotalTokens != 250 || usageEvents[0].Purpose != "finance-agent" {
+		t.Fatalf("unexpected usage events: %+v", usageEvents)
+	}
+}
+
+func TestGPT6RawHTTPEmptyKeyOmitsAuthHeader(t *testing.T) {
+	gotAuthPresent := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, gotAuthPresent = r.Header["Authorization"]
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`))
+	}))
+	defer srv.Close()
+
+	c := New("qwen", "", srv.URL, "GPT-6.1-sol", srv.Client(), redactSecret, 400)
+	if _, err := c.Chat(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil, "", 0.2); err != nil {
+		t.Fatalf("chat: %v", err)
+	}
+	if gotAuthPresent {
+		t.Fatal("empty api key must omit Authorization header")
+	}
+}
+
+func TestGPT6RawHTTPErrorParityAndLimits(t *testing.T) {
+	cases := []struct {
+		name string
+		code int
+		body string
+		want string
+	}{
+		{"string error", 401, `{"error":"bad key SECRETKEY"}`, `qwen HTTP 401: {"error":"bad key [REDACTED]"}`},
+		{"structured error", 401, `{"error":{"message":"bad key SECRETKEY","type":"invalid_request_error"}}`, "qwen HTTP 401: bad key [REDACTED]"},
+		{"plain text", 500, "boom SECRETKEY", "qwen HTTP 500: boom [REDACTED]"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.code)
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+			c := New("qwen", "SECRETKEY", srv.URL, "gpt-6.1-sol", srv.Client(), redactSecret, 400)
+			_, err := c.Chat(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil, "", 0.2)
+			if err == nil || err.Error() != tc.want {
+				t.Fatalf("got %v want %q", err, tc.want)
+			}
+		})
+	}
+
+	t.Run("oversized response rejected", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(strings.Repeat("a", maxResponseBytes+16)))
+		}))
+		defer srv.Close()
+		c := New("qwen", "SECRETKEY", srv.URL, "gpt-6.1-sol", srv.Client(), redactSecret, 400)
+		_, err := c.Chat(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil, "", 0.2)
+		if err == nil || !strings.Contains(err.Error(), "exceeded") {
+			t.Fatalf("expected oversized error, got %v", err)
+		}
+	})
+
+	t.Run("empty choices", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"choices":[]}`))
+		}))
+		defer srv.Close()
+		c := New("qwen", "SECRETKEY", srv.URL, "gpt-6.1-sol", srv.Client(), redactSecret, 400)
+		_, err := c.Chat(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil, "", 0.2)
+		if err == nil || err.Error() != "qwen returned empty choices" {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+
+	t.Run("malformed json", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`not json`))
+		}))
+		defer srv.Close()
+		c := New("qwen", "SECRETKEY", srv.URL, "gpt-6.1-sol", srv.Client(), redactSecret, 400)
+		_, err := c.Chat(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil, "", 0.2)
+		if err == nil || !strings.HasPrefix(err.Error(), "decode qwen response:") {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+}
+
+func TestNoThinkingOnlySentForQwenModels(t *testing.T) {
+	cases := []struct {
+		provider string
+		model    string
+		want     bool
+	}{
+		{"qwen", "qwen3.7-plus", true},
+		{"qwen", "gpt-6.1-sol", false},
+		{"deepseek", "deepseek-chat", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.provider+"/"+tc.model, func(t *testing.T) {
+			var gotBody map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ := io.ReadAll(r.Body)
+				_ = json.Unmarshal(raw, &gotBody)
+				_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`))
+			}))
+			defer srv.Close()
+			c := New(tc.provider, "SECRETKEY", srv.URL, tc.model, srv.Client(), redactSecret, 400).WithNoThinking()
+			if _, err := c.Chat(context.Background(), []Message{{Role: "user", Content: "hi"}}, nil, "", 0.2); err != nil {
+				t.Fatalf("chat: %v", err)
+			}
+			_, got := gotBody["chat_template_kwargs"]
+			if got != tc.want {
+				t.Fatalf("chat_template_kwargs present=%v want %v payload=%v", got, tc.want, gotBody)
+			}
+		})
+	}
+}

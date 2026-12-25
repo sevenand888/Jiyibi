@@ -36,6 +36,12 @@ struct FinanceAgentSnapshotPayload: Codable, Sendable {
     var budgetYuan: Double
     var transactions: [FinanceAgentTxPayload]
     var totalTransactions: Int? = nil
+    var includedTransactions: Int? = nil
+    var truncated: Bool? = nil
+    var snapshotAtMs: Int64? = nil
+    var completeness: String? = nil
+    var completeStartDay: String? = nil
+    var completeEndDay: String? = nil
     var cycleExpenseCents: Int? = nil
     var cycleIncomeCents: Int? = nil
     var ledgerTimezone: String? = nil
@@ -46,6 +52,12 @@ struct FinanceAgentSnapshotPayload: Codable, Sendable {
         case budgetYuan = "budget_yuan"
         case transactions
         case totalTransactions = "total_transactions"
+        case includedTransactions = "included_transactions"
+        case truncated
+        case snapshotAtMs = "snapshot_at_ms"
+        case completeness
+        case completeStartDay = "complete_start_day"
+        case completeEndDay = "complete_end_day"
         case cycleExpenseCents = "cycle_expense_cents"
         case cycleIncomeCents = "cycle_income_cents"
         case ledgerTimezone = "ledger_timezone"
@@ -61,11 +73,15 @@ struct FinanceAgentAskRequest: Codable, Sendable {
     var question: String
     var history: [FinanceAgentHistoryPayload]
     var ledgerSnapshot: FinanceAgentSnapshotPayload
+    var allowOSS: Bool?
+    var budgetSec: Int?
 
     enum CodingKeys: String, CodingKey {
         case question
         case history
         case ledgerSnapshot = "ledger_snapshot"
+        case allowOSS = "allow_oss"
+        case budgetSec = "budget_sec"
     }
 }
 
@@ -96,7 +112,14 @@ struct FinanceAgentAskResponse: Codable, Sendable {
 }
 
 enum FinanceAgentClient {
-    static func buildSnapshot(from store: LedgerStore) -> FinanceAgentSnapshotPayload {
+    static func buildSnapshotIfReadable(from store: LedgerStore) -> FinanceAgentSnapshotPayload? {
+        guard store.canReadStorage else { return nil }
+        return buildSnapshot(from: store)
+    }
+
+    static let snapshotLimit = 2000
+
+    static func buildSnapshot(from store: LedgerStore, now: Date = Date()) -> FinanceAgentSnapshotPayload {
         let range = store.cycleRange(offset: 0)
         let calendar = Calendar.current
         let formatter = DateFormatter()
@@ -109,7 +132,46 @@ enum FinanceAgentClient {
         let cycleTransactions = store.txsInCycle(offset: 0)
         let expenseCents = cycleTransactions.filter { $0.type == .expense }.reduce(0) { $0 + $1.amountCents }
         let incomeCents = cycleTransactions.filter { $0.type == .income }.reduce(0) { $0 + $1.amountCents }
-        let txs = store.txs.sorted { $0.date > $1.date }.prefix(2000).map { tx in
+        // Stable tie-break by (tx_time DESC, id ASC) before truncating.
+        let sorted = store.txs.sorted {
+            if $0.date != $1.date { return $0.date > $1.date }
+            return $0.id.uuidString.lowercased() < $1.id.uuidString.lowercased()
+        }
+        let isTruncated = sorted.count > snapshotLimit
+        let kept = Array(sorted.prefix(snapshotLimit))
+        let completeness: String
+        let completeStartDay: String?
+        let completeEndDay: String?
+        if isTruncated, let maxTx = kept.first, let lastKept = kept.last {
+            let maxDay = formatter.string(from: maxTx.date)
+            let lastKeptDay = formatter.string(from: lastKept.date)
+            let firstDroppedDay = formatter.string(from: sorted[snapshotLimit].date)
+            let candidateStart: String?
+            if lastKeptDay == firstDroppedDay {
+                if let nextDate = calendar.date(byAdding: .day, value: 1, to: sorted[snapshotLimit].date) {
+                    candidateStart = formatter.string(from: nextDate)
+                } else {
+                    candidateStart = nil
+                }
+            } else {
+                candidateStart = lastKeptDay
+            }
+            if let sDay = candidateStart, sDay <= maxDay {
+                completeness = "partial"
+                completeStartDay = sDay
+                completeEndDay = maxDay
+            } else {
+                completeness = "unknown"
+                completeStartDay = nil
+                completeEndDay = nil
+            }
+        } else {
+            completeness = "full_ledger"
+            completeStartDay = nil
+            completeEndDay = nil
+        }
+
+        let txs = kept.map { tx in
             FinanceAgentTxPayload(
                 id: tx.id.uuidString.lowercased(),
                 dayKey: formatter.string(from: tx.date),
@@ -127,8 +189,14 @@ enum FinanceAgentClient {
             cycleStart: startKey,
             cycleEnd: endKey,
             budgetYuan: store.budgetYuan,
-            transactions: Array(txs),
+            transactions: txs,
             totalTransactions: store.txs.count,
+            includedTransactions: txs.count,
+            truncated: isTruncated,
+            snapshotAtMs: Int64((now.timeIntervalSince1970 * 1000).rounded()),
+            completeness: completeness,
+            completeStartDay: completeStartDay,
+            completeEndDay: completeEndDay,
             cycleExpenseCents: expenseCents,
             cycleIncomeCents: incomeCents,
             ledgerTimezone: calendar.timeZone.identifier
@@ -140,7 +208,8 @@ enum FinanceAgentClient {
         token: String,
         question: String,
         history: [FinanceAgentHistoryPayload],
-        snapshot: FinanceAgentSnapshotPayload
+        snapshot: FinanceAgentSnapshotPayload,
+        allowOSS: Bool = false
     ) async throws -> FinanceAgentAskResponse {
         let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedToken.isEmpty else { throw DiarySyncError.missingToken }
@@ -152,10 +221,14 @@ enum FinanceAgentClient {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue("Bearer \(trimmedToken)", forHTTPHeaderField: "Authorization")
 
+        let budgetSec = min(max(Int(AIParser.requestTimeoutSeconds) - 5, 10), 540)
+        req.setValue("\(budgetSec)", forHTTPHeaderField: "X-Request-Budget-Sec")
         let payload = FinanceAgentAskRequest(
             question: question,
             history: history,
-            ledgerSnapshot: snapshot
+            ledgerSnapshot: snapshot,
+            allowOSS: allowOSS ? true : nil,
+            budgetSec: budgetSec
         )
         req.httpBody = try JSONEncoder().encode(payload)
 
@@ -658,8 +731,26 @@ struct FinanceAgentView: View {
             guard !item.isError else { return nil }
             return FinanceAgentHistoryPayload(role: item.fromUser ? "user" : "assistant", content: item.text)
         }
-        let snapshot = FinanceAgentClient.buildSnapshot(from: ledgerStore)
+        guard let snapshot = FinanceAgentClient.buildSnapshotIfReadable(from: ledgerStore) else {
+            isLoading = false
+            messages.append(FinanceChatItem(
+                fromUser: false,
+                text: "本机账本文件当前不可读，已停止发送问账快照，避免误报为空账。请先恢复账本后重试。",
+                isError: true
+            ))
+            return
+        }
         let srvURL = diaryStore.serverURL
+        let allowOSS = diaryStore.consentStore.consent(for: srvURL).financeAskAllowOSS
+        if let blockReason = FinanceAskConsentGate.blockingReason(allowOSS: allowOSS, health: diaryStore.lastHealth) {
+            isLoading = false
+            messages.append(FinanceChatItem(
+                fromUser: false,
+                text: blockReason,
+                isError: true
+            ))
+            return
+        }
 
         Task {
             do {
@@ -668,7 +759,8 @@ struct FinanceAgentView: View {
                     token: token,
                     question: q,
                     history: history,
-                    snapshot: snapshot
+                    snapshot: snapshot,
+                    allowOSS: allowOSS
                 )
                 await MainActor.run {
                     isLoading = false

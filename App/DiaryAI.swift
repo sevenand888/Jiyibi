@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 import Combine
 import Speech
 
@@ -468,19 +469,34 @@ enum DiaryAI {
 
     // MARK: - Silent WAV Generator & ASR Connectivity Test (No Mic / No Permission)
 
-    /// Generates a valid 16kHz mono 16-bit PCM RIFF/WAVE clip filled with silence.
-    static func makeSilentWAVData(durationSeconds: Double = 1.0, sampleRate: Int = 16000) -> Data {
-        let clampedDuration = max(0.2, min(durationSeconds, 5.0))
+    static let asrTestResourceName = "asr_test"
+    static let asrTestResourceExtension = "m4a"
+    static let asrTestExpectedPhrase = "正在测试语音转文字的音频，作者微信hs888p"
+    static let asrTestKeywords = ["测试", "语音转文字"]
+    static let asrTestNoTextMessage = "接口通但没转出文字，可能协议选错"
+
+    static func asrTestComparisonLines(transcript: String) -> (expected: String, actual: String) {
+        let displayActual = transcript.isEmpty ? "（空文本）" : transcript
+        return (
+            expected: "正确答案：\(asrTestExpectedPhrase)",
+            actual: "转写结果：\(displayActual)"
+        )
+    }
+
+    private static let asrTestWAVCacheLock = NSLock()
+    private static var cachedBundledASRTestWAV: Data?
+
+    /// Wraps raw 16-bit mono signed little-endian PCM bytes in a 44-byte RIFF/WAVE header.
+    private static func wrapPCM16InWAV(pcmData: Data, sampleRate: Int = 16000) -> Data {
         let channels: UInt16 = 1
         let bitsPerSample: UInt16 = 16
         let blockAlign: UInt16 = channels * (bitsPerSample / 8)
         let byteRate: UInt32 = UInt32(sampleRate) * UInt32(blockAlign)
-        let sampleCount = max(1, Int((Double(sampleRate) * clampedDuration).rounded()))
-        let dataSize = UInt32(sampleCount * Int(blockAlign))
+        let dataSize = UInt32(pcmData.count)
         let riffChunkSize = UInt32(36) + dataSize
 
         var data = Data()
-        data.reserveCapacity(44 + Int(dataSize))
+        data.reserveCapacity(44 + pcmData.count)
         func appendLE<T: FixedWidthInteger>(_ value: T) {
             var le = value.littleEndian
             withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
@@ -498,8 +514,177 @@ enum DiaryAI {
         appendLE(bitsPerSample)
         data.append(contentsOf: Array("data".utf8))
         appendLE(dataSize)
-        data.append(Data(count: Int(dataSize)))
+        data.append(pcmData)
         return data
+    }
+
+    /// Generates a valid 16kHz mono 16-bit PCM RIFF/WAVE clip filled with silence.
+    static func makeSilentWAVData(durationSeconds: Double = 1.0, sampleRate: Int = 16000) -> Data {
+        let clampedDuration = max(0.2, min(durationSeconds, 5.0))
+        let sampleCount = max(1, Int((Double(sampleRate) * clampedDuration).rounded()))
+        let pcmData = Data(count: sampleCount * 2)
+        return wrapPCM16InWAV(pcmData: pcmData, sampleRate: sampleRate)
+    }
+
+    enum ASRTestAudioError: LocalizedError {
+        case resourceMissing
+        case converterUnavailable
+        case conversionFailed(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .resourceMissing:
+                return "未找到内置测试音频（\(DiaryAI.asrTestResourceName).\(DiaryAI.asrTestResourceExtension)）"
+            case .converterUnavailable:
+                return "音频解码器初始化失败"
+            case .conversionFailed(let detail):
+                return "测试音频解码失败：\(detail)"
+            }
+        }
+    }
+
+    /// Loads the bundled Chinese speech test clip (`asr_test.m4a`) and decodes it to
+    /// 16kHz mono 16-bit PCM WAV so every ASR protocol receives real spoken audio in the
+    /// same wire format produced by `DiaryRecorder`.
+    static func loadBundledASRTestWAVData(bundle: Bundle = .main) throws -> Data {
+        let useMainCache = bundle == .main
+        if useMainCache {
+            asrTestWAVCacheLock.lock()
+            let cached = cachedBundledASRTestWAV
+            asrTestWAVCacheLock.unlock()
+            if let cached { return cached }
+        }
+        guard let url = bundle.url(forResource: asrTestResourceName, withExtension: asrTestResourceExtension) else {
+            throw ASRTestAudioError.resourceMissing
+        }
+        let audioFile = try AVAudioFile(forReading: url, commonFormat: .pcmFormatInt16, interleaved: true)
+        let inputFormat = audioFile.processingFormat
+        let chunkFrames: AVAudioFrameCount = 4096
+        let totalFrames = audioFile.length
+
+        var pcmData = Data()
+        pcmData.reserveCapacity(max(0, Int(totalFrames)) * 2)
+
+        if Int(inputFormat.sampleRate.rounded()) == 16000 && inputFormat.channelCount == 1 {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: chunkFrames) else {
+                throw ASRTestAudioError.converterUnavailable
+            }
+            while audioFile.framePosition < totalFrames {
+                let remaining = totalFrames - audioFile.framePosition
+                let toRead = AVAudioFrameCount(min(Int64(chunkFrames), remaining))
+                guard toRead > 0 else { break }
+                buffer.frameLength = 0
+                do {
+                    try audioFile.read(into: buffer, frameCount: toRead)
+                } catch {
+                    if !pcmData.isEmpty { break }
+                    throw ASRTestAudioError.conversionFailed(error.localizedDescription)
+                }
+                guard buffer.frameLength > 0, let channelData = buffer.int16ChannelData else { break }
+                pcmData.append(UnsafeBufferPointer(start: channelData[0], count: Int(buffer.frameLength)))
+            }
+        } else {
+            guard let outputFormat = AVAudioFormat(
+                commonFormat: .pcmFormatInt16,
+                sampleRate: 16000,
+                channels: 1,
+                interleaved: true
+            ), let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
+                throw ASRTestAudioError.converterUnavailable
+            }
+            let ratio = outputFormat.sampleRate / max(1, inputFormat.sampleRate)
+            let outputChunkFrames = max(AVAudioFrameCount(1024), AVAudioFrameCount((Double(chunkFrames) * ratio).rounded(.up)) + 512)
+            guard let inputBuffer = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: chunkFrames),
+                  let outputBuffer = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: outputChunkFrames) else {
+                throw ASRTestAudioError.converterUnavailable
+            }
+
+            var reachedEOF = false
+            var conversionError: NSError?
+            while true {
+                outputBuffer.frameLength = 0
+                let status = converter.convert(to: outputBuffer, error: &conversionError) { _, outStatus in
+                    if reachedEOF || audioFile.framePosition >= totalFrames {
+                        reachedEOF = true
+                        outStatus.pointee = .endOfStream
+                        return nil
+                    }
+                    let remaining = totalFrames - audioFile.framePosition
+                    let toRead = AVAudioFrameCount(min(Int64(chunkFrames), remaining))
+                    guard toRead > 0 else {
+                        reachedEOF = true
+                        outStatus.pointee = .endOfStream
+                        return nil
+                    }
+                    inputBuffer.frameLength = 0
+                    do {
+                        try audioFile.read(into: inputBuffer, frameCount: toRead)
+                    } catch {
+                        reachedEOF = true
+                        outStatus.pointee = .endOfStream
+                        return nil
+                    }
+                    if inputBuffer.frameLength == 0 {
+                        reachedEOF = true
+                        outStatus.pointee = .endOfStream
+                        return nil
+                    }
+                    outStatus.pointee = .haveData
+                    return inputBuffer
+                }
+                if status == .haveData || status == .endOfStream {
+                    if outputBuffer.frameLength > 0, let channelData = outputBuffer.int16ChannelData {
+                        pcmData.append(UnsafeBufferPointer(start: channelData[0], count: Int(outputBuffer.frameLength)))
+                    }
+                    if status == .endOfStream { break }
+                } else {
+                    break
+                }
+            }
+            if pcmData.isEmpty, let err = conversionError {
+                throw ASRTestAudioError.conversionFailed(err.localizedDescription)
+            }
+        }
+
+        guard !pcmData.isEmpty else {
+            throw ASRTestAudioError.conversionFailed("解码结果为空")
+        }
+
+        let wav = wrapPCM16InWAV(pcmData: pcmData, sampleRate: 16000)
+        if useMainCache {
+            asrTestWAVCacheLock.lock()
+            cachedBundledASRTestWAV = wav
+            asrTestWAVCacheLock.unlock()
+        }
+        return wav
+    }
+
+    /// Evaluates a transcription result against expected test keywords (`测试` / `语音转文字`).
+    static func evaluateASRTestTranscript(_ rawText: String, modelLabel: String, elapsedMs: Int) -> AITestResult {
+        let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty {
+            return AITestResult(
+                success: false,
+                message: "\(asrTestNoTextMessage)（\(modelLabel)，\(elapsedMs) ms）",
+                transcript: "",
+                elapsedMs: elapsedMs
+            )
+        }
+        let matched = asrTestKeywords.contains(where: { text.contains($0) })
+        if matched {
+            return AITestResult(
+                success: true,
+                message: "转写成功（\(modelLabel)，\(elapsedMs) ms）",
+                transcript: text,
+                elapsedMs: elapsedMs
+            )
+        }
+        return AITestResult(
+            success: false,
+            message: "\(asrTestNoTextMessage)（\(modelLabel)，\(elapsedMs) ms；未命中预期关键词）",
+            transcript: text,
+            elapsedMs: elapsedMs
+        )
     }
 
     private struct DeepSeekASRResponse: Decodable {
@@ -576,8 +761,9 @@ enum DiaryAI {
         return (.text(text), durationMs)
     }
 
-    /// Sends a ~1s generated silent WAV to the specified ASR provider without touching the microphone
-    /// and without falling back to another provider. Empty transcript on HTTP 200 counts as success.
+    /// Sends the bundled Chinese speech test clip (decoded to 16kHz mono PCM WAV) to the specified
+    /// ASR provider without touching the microphone and without falling back to another provider.
+    /// Success requires the returned transcript to contain one of `asrTestKeywords` (`测试` / `语音转文字`).
     static func testASRConnection(
         provider: AIProvider,
         baseURLOverride: String? = nil,
@@ -585,6 +771,7 @@ enum DiaryAI {
         apiKeyOverride: String? = nil,
         customASRProtocol: CustomASRProtocol = .multipart,
         timeout: TimeInterval = AIParser.timeoutInterval,
+        testAudioDataOverride: Data? = nil,
         httpHandler: ASRHTTPHandler = AITransport.live
     ) async -> AITestResult {
         let key: String
@@ -595,7 +782,16 @@ enum DiaryAI {
         } else {
             key = AIParser.apiKey(for: provider).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let audioData = makeSilentWAVData(durationSeconds: 1.0, sampleRate: 16000)
+        let audioData: Data
+        if let testAudioDataOverride {
+            audioData = testAudioDataOverride
+        } else {
+            do {
+                audioData = try loadBundledASRTestWAVData()
+            } catch {
+                return AITestResult(success: false, message: "内置测试音频加载失败：\(error.localizedDescription)")
+            }
+        }
         let started = Date()
 
         switch provider {
@@ -628,11 +824,7 @@ enum DiaryAI {
             guard let decoded = try? JSONDecoder().decode(DeepSeekASRResponse.self, from: data) else {
                 return AITestResult(success: false, message: "转写测试失败（\(modelLabel)）：HTTP 200 但返回格式异常")
             }
-            let text = (decoded.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
-                return AITestResult(success: true, message: "连通成功（\(modelLabel)，\(elapsedMs) ms；静音测试返回空文本属正常）")
-            }
-            return AITestResult(success: true, message: "连通成功（\(modelLabel)，\(elapsedMs) ms）")
+            return evaluateASRTestTranscript(decoded.text ?? "", modelLabel: modelLabel, elapsedMs: elapsedMs)
 
         case .qwen:
             guard !key.isEmpty else {
@@ -670,11 +862,7 @@ enum DiaryAI {
                   let first = decoded.choices?.first else {
                 return AITestResult(success: false, message: "转写测试失败（\(modelName)）：HTTP 200 但返回格式异常")
             }
-            let text = (first.message.content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
-                return AITestResult(success: true, message: "连通成功（\(modelName)，\(elapsedMs) ms；静音测试返回空文本属正常）")
-            }
-            return AITestResult(success: true, message: "连通成功（\(modelName)，\(elapsedMs) ms）")
+            return evaluateASRTestTranscript(first.message.content ?? "", modelLabel: modelName, elapsedMs: elapsedMs)
 
         case .custom:
             let rawBaseURL = (baseURLOverride ?? AIParser.customASRBaseURL()).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -722,11 +910,7 @@ enum DiaryAI {
                 let field = customASRProtocol == .multipart ? "text 字段" : "choices.message.content 转写文本"
                 return AITestResult(success: false, message: "转写测试失败（\(modelName)）：HTTP 200 但响应缺少 \(field)")
             case .text(let rawText):
-                let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if text.isEmpty {
-                    return AITestResult(success: true, message: "连通成功（\(modelName)，\(elapsedMs) ms；静音测试返回空文本属正常）")
-                }
-                return AITestResult(success: true, message: "连通成功（\(modelName)，\(elapsedMs) ms）")
+                return evaluateASRTestTranscript(rawText, modelLabel: modelName, elapsedMs: elapsedMs)
             }
         }
     }

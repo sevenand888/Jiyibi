@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "version": "1.5.3",
+  "protocol_version": 2,
+  "server_instance_id": "00000000-0000-4000-8000-000000000001",
+  "recovery_generation": 1,
+  "uptime_sec": 120,
+  "entries_count": 12,
+  "digests_count": 3,
+  "reports_count": 1,
+  "spending_days_count": 5,
+  "deepseek_configured": false,
+  "ai_key_configured": false,
+  "oss_viewer_enabled": false,
+  "capabilities": {
+    "purpose_consent": true,
+    "finance_window": true,
+    "sync_pagination": true,
+    "report_seq": true,
+    "async_jobs": true,
+    "request_budget": true,
+    "unknown_future_flag": true
+  },
+  "limits": {
+    "max_body_bytes": 4194304,
+    "max_snapshot_txs": 3000,
+    "max_sync_page_items": 500,
+    "max_sync_page_bytes": 1048576
+  },
+  "paging": {
+    "default_page_items": 100,
+    "max_page_items": 500,
+    "max_page_bytes": 1048576
+  }
+}

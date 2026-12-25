@@ -5,6 +5,13 @@ import Foundation
 struct DiaryHealthResponse: Codable, Sendable {
     var ok: Bool
     var version: String?
+    var protocolVersion: Int?
+    var serverInstanceId: String?
+    var recoveryGeneration: Int64?
+    var capabilities: DiaryServerCapabilities?
+    var dataPolicy: DiaryDataPolicy?
+    var limits: DiaryServerLimits?
+    var paging: DiaryServerPaging?
     var uptimeSec: Int64?
     var entriesCount: Int?
     var reportsCount: Int?
@@ -19,6 +26,13 @@ struct DiaryHealthResponse: Codable, Sendable {
     enum CodingKeys: String, CodingKey {
         case ok
         case version
+        case protocolVersion = "protocol_version"
+        case serverInstanceId = "server_instance_id"
+        case recoveryGeneration = "recovery_generation"
+        case capabilities
+        case dataPolicy = "data_policy"
+        case limits
+        case paging
         case uptimeSec = "uptime_sec"
         case entriesCount = "entries_count"
         case reportsCount = "reports_count"
@@ -424,7 +438,7 @@ struct XiaoerCandidatePayload: Codable, Sendable {
 struct DiarySyncRequestPayload: Codable, Sendable {
     var cursor: Int64
     var entries: [DiarySyncEntryPayload]
-    var dailySpending: [DiaryDailySpendingSummary]
+    var dailySpending: [DiaryDailySpendingSummary]?
     var recentTxs: [FinanceTxSyncPayload]?
     var reportsSince: Int64
     var digestCursor: Int64
@@ -466,6 +480,30 @@ struct DiarySyncResponsePayload: Codable, Sendable {
         case digestChanges = "digest_changes"
     }
 
+    init(
+        serverCursor: Int64,
+        serverTime: Int64,
+        acceptedIds: [String],
+        conflicts: [DiarySyncConflictPayload],
+        changes: [DiarySyncEntryPayload],
+        reports: [DiarySyncReportPayload],
+        digestCursor: Int64,
+        digestAcceptedIds: [String],
+        digestConflicts: [DiarySyncDigestConflictPayload],
+        digestChanges: [DiarySyncDigestPayload]
+    ) {
+        self.serverCursor = serverCursor
+        self.serverTime = serverTime
+        self.acceptedIds = acceptedIds
+        self.conflicts = conflicts
+        self.changes = changes
+        self.reports = reports
+        self.digestCursor = digestCursor
+        self.digestAcceptedIds = digestAcceptedIds
+        self.digestConflicts = digestConflicts
+        self.digestChanges = digestChanges
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         serverCursor = (try c.decodeIfPresent(Int64.self, forKey: .serverCursor)) ?? 0
@@ -486,6 +524,7 @@ enum DiarySyncError: LocalizedError {
     case invalidURL
     case httpError(Int, String)
     case badResponse
+    case contractViolation(String)
 
     var errorDescription: String? {
         switch self {
@@ -497,6 +536,7 @@ enum DiarySyncError: LocalizedError {
             }
             return msg.isEmpty ? "日记同步失败 (HTTP \(code))" : "日记同步失败：\(msg) (HTTP \(code))"
         case .badResponse: return "日记服务器返回格式异常"
+        case .contractViolation(let detail): return "日记服务器响应不符合协议约定：\(detail)"
         }
     }
 }
@@ -590,7 +630,7 @@ enum DiarySyncClient {
         cursor: Int64,
         reportsSince: Int64,
         unsyncedEntries: [DiaryEntry],
-        dailySpending: [DiaryDailySpendingSummary],
+        dailySpending: [DiaryDailySpendingSummary]?,
         recentTxs: [FinanceTxSyncPayload]? = nil,
         digestCursor: Int64 = 0,
         unsyncedDigests: [DiaryDailyDigest] = []

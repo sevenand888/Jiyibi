@@ -293,6 +293,7 @@ struct SettingsView: View {
 
 private struct AISettingsSubpage: View {
     @ObservedObject var toast: SettingsToastController
+    @StateObject private var modals = AISettingsModalPresenter()
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -302,6 +303,7 @@ private struct AISettingsSubpage: View {
                 }
                 AISettingsSection(
                     showToast: { msg, ok in toast.show(msg, ok: ok) },
+                    modals: modals,
                     onFocusField: { fieldId in
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
                             withAnimation(.easeOut(duration: 0.22)) {
@@ -318,6 +320,7 @@ private struct AISettingsSubpage: View {
         .background(KeyboardDismissOnTap())
         .navigationTitle("AI 设置")
         .navigationBarTitleDisplayMode(.inline)
+        .modifier(AISettingsModalAnchor(modals: modals))
     }
 }
 

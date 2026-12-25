@@ -973,6 +973,48 @@ struct FinanceSnapshotTests {
         #expect(snapshot.cycleEnd == formatter.string(from: range.end))
         #expect(snapshot.ledgerTimezone == calendar.timeZone.identifier)
     }
+
+    @Test @MainActor func unreadableLedgerRefusesFinanceSnapshot() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("finance-unreadable-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("ledger.json")
+        try Data("{corrupted-json".utf8).write(to: url)
+        let store = LedgerStore(storageURL: url)
+        #expect(!store.canReadStorage)
+        #expect(FinanceAgentClient.buildSnapshotIfReadable(from: store) == nil)
+    }
+
+    @Test @MainActor func snapshotMidDayTruncationExcludesSplitDay() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("finance-trunc-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = LedgerStore(storageURL: folder.appendingPathComponent("ledger.json"))
+        let cal = Calendar.current
+        let fmt = DateFormatter()
+        fmt.calendar = cal
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = cal.timeZone
+        fmt.dateFormat = "yyyy-MM-dd"
+        let newerDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 12))!
+        let splitDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 12))!
+
+        var list: [Tx] = []
+        for i in 0..<1999 {
+            list.append(Tx(id: UUID(), type: .expense, amountCents: 100, category: "餐饮", note: "", merchant: "", platform: "", date: newerDate.addingTimeInterval(Double(-i)), source: "test"))
+        }
+        list.append(Tx(id: UUID(), type: .expense, amountCents: 100, category: "餐饮", note: "", merchant: "", platform: "", date: splitDate, source: "test"))
+        list.append(Tx(id: UUID(), type: .expense, amountCents: 100, category: "餐饮", note: "", merchant: "", platform: "", date: splitDate.addingTimeInterval(-60), source: "test"))
+        store.txs = list
+
+        let snap = FinanceAgentClient.buildSnapshot(from: store)
+        #expect(snap.totalTransactions == 2001)
+        #expect(snap.includedTransactions == 2000)
+        #expect(snap.truncated == true)
+        #expect(snap.completeness == "partial")
+        #expect(snap.completeStartDay == "2026-12-11")
+        #expect(snap.completeEndDay == "2026-12-15")
+    }
 }
 
 

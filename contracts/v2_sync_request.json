@@ -1,0 +1,30 @@
+{
+  "protocol_version": 2,
+  "cursor": 10,
+  "digest_cursor": 4,
+  "reports_since": 1766100000000,
+  "reports_seq_cursor": 2,
+  "entries": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "day_key": "2026-12-20",
+      "created_at": 1766200000000,
+      "updated_at": 1766200005000,
+      "text": "合成 v2 日记正文。",
+      "raw_text": "合成 v2 日记正文",
+      "source": "text",
+      "mood": ["平静"],
+      "topics": ["日常"],
+      "people": [],
+      "linked_tx_ids": [],
+      "photos": [],
+      "revision": 2,
+      "deleted_at": null
+    }
+  ],
+  "digests": [],
+  "paging": {
+    "page_items": 100,
+    "page_bytes": 524288
+  }
+}

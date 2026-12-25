@@ -3,7 +3,7 @@ import UIKit
 
 // MARK: - AI Provider Settings (Selected-Only Config + Named Custom Profiles + ASR Config + Timeout)
 
-private struct ModelPickerRequest: Identifiable {
+struct ModelPickerRequest: Identifiable {
     let id = UUID()
     let provider: AIProvider
     let customProfileID: UUID?
@@ -13,10 +13,75 @@ private struct ModelPickerRequest: Identifiable {
     let currentModel: String
 }
 
+/// Single modal presenter hosted outside `Form`/`Group` (at `AISettingsSubpage` root)
+/// so SwiftUI never duplicates `.sheet` or `.confirmationDialog` across `Form` sections.
+@MainActor
+final class AISettingsModalPresenter: ObservableObject {
+    struct ModelPickerSession: Identifiable {
+        let id = UUID()
+        let request: ModelPickerRequest
+        let onSelect: (String) -> Void
+    }
+
+    struct AddCustomSession: Identifiable {
+        let id = UUID()
+        let onSave: (String, String, String, String) -> Void
+    }
+
+    struct DeleteProfileSession: Identifiable {
+        let id = UUID()
+        let profileName: String
+        let isCurrentlyActive: Bool
+        let onConfirm: () -> Void
+    }
+
+    @Published var modelPicker: ModelPickerSession? = nil
+    @Published var addCustom: AddCustomSession? = nil
+    @Published var deleteProfile: DeleteProfileSession? = nil
+}
+
+struct AISettingsModalAnchor: ViewModifier {
+    @ObservedObject var modals: AISettingsModalPresenter
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $modals.modelPicker) { session in
+                AIModelPickerSheet(request: session.request, onSelect: session.onSelect)
+            }
+            .sheet(item: $modals.addCustom) { session in
+                AddCustomProfileSheet(onSave: session.onSave)
+            }
+            .confirmationDialog(
+                "删除自定义配置「\(modals.deleteProfile?.profileName ?? "")」？",
+                isPresented: Binding(
+                    get: { modals.deleteProfile != nil },
+                    set: { if !$0 { modals.deleteProfile = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("删除配置与 Key", role: .destructive) {
+                    let confirm = modals.deleteProfile?.onConfirm
+                    modals.deleteProfile = nil
+                    confirm?()
+                }
+                Button("取消", role: .cancel) {
+                    modals.deleteProfile = nil
+                }
+            } message: {
+                if modals.deleteProfile?.isCurrentlyActive == true {
+                    Text("删除后将移除该配置的接口地址、模型和钥匙串 Key，并自动切换回通义千问。")
+                } else {
+                    Text("删除后将移除该配置的接口地址、模型和钥匙串 Key。")
+                }
+            }
+    }
+}
+
 private let builtInAIProviders: [AIProvider] = [.deepseek, .qwen]
 
 struct AISettingsSection: View {
     let showToast: (String, Bool) -> Void
+    let modals: AISettingsModalPresenter
     var onFocusField: ((String) -> Void)? = nil
 
     @ObservedObject private var asrStatus = ASRStatusStore.shared
@@ -64,10 +129,8 @@ struct AISettingsSection: View {
     @State private var timeoutSeconds: Int = AIParser.defaultTimeoutSeconds
     @State private var shortcutTimeoutSeconds: Int = AIParser.defaultShortcutTimeoutSeconds
 
-    // Sheets / confirmation dialogs
-    @State private var activeModelPicker: ModelPickerRequest? = nil
-    @State private var showAddCustomSheet = false
-    @State private var profilePendingDelete: CustomAIProfile? = nil
+    // Load-once guard: Form lazily mounts multiple Sections inside Group, so onAppear fires per Section.
+    @State private var didLoadSettings = false
 
     private enum CustomASRField: String, Hashable { case baseURL, model, apiKey }
     @FocusState private var asrModelFocused: Bool
@@ -161,15 +224,25 @@ struct AISettingsSection: View {
             loadAllSettings()
         }
         .onChange(of: asrConfigurationSnapshot) { _, _ in
-            asrTestResults.removeAll()
+            if !asrTestResults.isEmpty {
+                asrTestResults.removeAll()
+            }
         }
         .onChange(of: customASRBaseURLText) { _, _ in
-            fetchedCustomASRModels = []
-            customASRFetchError = nil
+            if !fetchedCustomASRModels.isEmpty {
+                fetchedCustomASRModels = []
+            }
+            if customASRFetchError != nil {
+                customASRFetchError = nil
+            }
         }
         .onChange(of: customASRProtocol) { _, _ in
-            fetchedCustomASRModels = []
-            customASRFetchError = nil
+            if !fetchedCustomASRModels.isEmpty {
+                fetchedCustomASRModels = []
+            }
+            if customASRFetchError != nil {
+                customASRFetchError = nil
+            }
         }
         .onChange(of: asrModelFocused) { _, focused in
             if focused {
@@ -181,83 +254,61 @@ struct AISettingsSection: View {
                 onFocusField?("asr-custom-\(field.rawValue)")
             }
         }
-        .background { sheetAnchor }
     }
 
-    // 单一呈现锚点：.sheet 挂在 Form 内的 Group 上会被分发到每个 Section，
-    // 多个呈现互相冲突导致模型列表一闪就关；统一挂到一个 background 视图上。
-    private var sheetAnchor: some View {
-        Color.clear
-        .sheet(item: $activeModelPicker) { request in
-            AIModelPickerSheet(request: request) { chosenID in
-                if request.purpose == .asr && request.provider == .custom {
-                    customASRModelText = chosenID
-                    showToast("已选择模型，请测试后保存启用", true)
-                } else if request.purpose == .asr {
-                    qwenASRModelText = chosenID
-                    AIParser.qwenASRModel = chosenID
-                    showToast("已选择千问转写模型：\(chosenID)", true)
-                } else if let profileID = request.customProfileID,
-                          let idx = customProfiles.firstIndex(where: { $0.id == profileID }) {
-                    customProfiles[idx].model = chosenID
-                    AIParser.updateCustomProfile(customProfiles[idx])
-                    showToast("已选择 \(customProfiles[idx].displayName) 模型：\(chosenID)", true)
-                } else {
-                    models[request.provider] = chosenID
-                    AIParser.setModel(chosenID, for: request.provider, markManual: true)
-                    showToast("已选择 \(request.provider.displayName) 模型：\(chosenID)", true)
-                }
-            }
-        }
-        .sheet(isPresented: $showAddCustomSheet) {
-            AddCustomProfileSheet { name, baseURL, model, apiKey in
-                let result = AIParser.addCustomProfile(
-                    name: name,
-                    baseURL: baseURL,
-                    model: model,
-                    apiKey: apiKey,
-                    selectImmediately: true
-                )
-                let p = result.profile
-                customProfiles.append(p)
-                activeCustomProfileID = p.id
-                selectedProvider = .custom
-                let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-                customKeyTexts[p.id] = trimmedKey
-                customSavedHasKey[p.id] = !trimmedKey.isEmpty && result.keySaved
-                if !trimmedKey.isEmpty && !result.keySaved {
-                    showToast("已创建「\(p.displayName)」，但 Key 写入钥匙串失败，请重新保存", false)
-                } else {
-                    showToast("已添加并切换至「\(p.displayName)」", true)
-                }
-            }
-        }
-        .confirmationDialog(
-            "删除自定义配置「\(profilePendingDelete?.displayName ?? "")」？",
-            isPresented: Binding(
-                get: { profilePendingDelete != nil },
-                set: { if !$0 { profilePendingDelete = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("删除配置与 Key", role: .destructive) {
-                if let target = profilePendingDelete {
-                    profilePendingDelete = nil
-                    deleteCustomProfile(target)
-                }
-            }
-            Button("取消", role: .cancel) {
-                profilePendingDelete = nil
-            }
-        } message: {
-            if let target = profilePendingDelete,
-               selectedProvider == .custom,
-               activeCustomProfile?.id == target.id {
-                Text("删除后将移除该配置的接口地址、模型和钥匙串 Key，并自动切换回通义千问。")
+    private func presentModelPicker(_ request: ModelPickerRequest) {
+        modals.modelPicker = .init(request: request) { chosenID in
+            if request.purpose == .asr && request.provider == .custom {
+                customASRModelText = chosenID
+                showToast("已选择模型，请测试后保存启用", true)
+            } else if request.purpose == .asr {
+                qwenASRModelText = chosenID
+                AIParser.qwenASRModel = chosenID
+                showToast("已选择千问转写模型：\(chosenID)", true)
+            } else if let profileID = request.customProfileID,
+                      let idx = customProfiles.firstIndex(where: { $0.id == profileID }) {
+                customProfiles[idx].model = chosenID
+                AIParser.updateCustomProfile(customProfiles[idx])
+                showToast("已选择 \(customProfiles[idx].displayName) 模型：\(chosenID)", true)
             } else {
-                Text("删除后将移除该配置的接口地址、模型和钥匙串 Key。")
+                models[request.provider] = chosenID
+                AIParser.setModel(chosenID, for: request.provider, markManual: true)
+                showToast("已选择 \(request.provider.displayName) 模型：\(chosenID)", true)
             }
         }
+    }
+
+    private func presentAddCustomProfile() {
+        modals.addCustom = .init { name, baseURL, model, apiKey in
+            let result = AIParser.addCustomProfile(
+                name: name,
+                baseURL: baseURL,
+                model: model,
+                apiKey: apiKey,
+                selectImmediately: true
+            )
+            let p = result.profile
+            customProfiles.append(p)
+            activeCustomProfileID = p.id
+            selectedProvider = .custom
+            let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            customKeyTexts[p.id] = trimmedKey
+            customSavedHasKey[p.id] = !trimmedKey.isEmpty && result.keySaved
+            if !trimmedKey.isEmpty && !result.keySaved {
+                showToast("已创建「\(p.displayName)」，但 Key 写入钥匙串失败，请重新保存", false)
+            } else {
+                showToast("已添加并切换至「\(p.displayName)」", true)
+            }
+        }
+    }
+
+    private func presentDeleteProfile(_ profile: CustomAIProfile) {
+        let isActive = selectedProvider == .custom && activeCustomProfile?.id == profile.id
+        modals.deleteProfile = .init(
+            profileName: profile.displayName,
+            isCurrentlyActive: isActive,
+            onConfirm: { deleteCustomProfile(profile) }
+        )
     }
 
     // MARK: - Section 1: Chat Provider Selector + Selected-Only Config
@@ -349,7 +400,7 @@ struct AISettingsSection: View {
                     onTestConnection: { testConnection(forCustomProfileID: profile.id) },
                     onFetchChatModels: { fetchCustomChatModels(for: profile.id) },
                     onOpenFetchedChatModels: { openFetchedCustomChatModels(for: profile.id) },
-                    onRequestDelete: { profilePendingDelete = profile },
+                    onRequestDelete: { presentDeleteProfile(profile) },
                     onFocusField: onFocusField
                 )
                 .id(profile.id)
@@ -490,14 +541,24 @@ struct AISettingsSection: View {
                     .foregroundStyle(customASRSavedHasKey ? Color.green : Color.orange)
             }
 
-            Picker("转写协议", selection: Binding(
-                get: { customASRProtocol },
-                set: {
-                    customASRProtocol = $0
-                }
-            )) {
+            let recommendedProtocol = CustomASRProtocol.recommended(forModel: customASRModelText)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("转写协议")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 ForEach(CustomASRProtocol.allCases) { kind in
-                    Text(kind.title).tag(kind)
+                    asrProtocolChoiceRow(kind, recommended: recommendedProtocol?.protocolKind)
+                }
+                if let rec = recommendedProtocol, rec.protocolKind != customASRProtocol {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: "lightbulb")
+                            .font(.caption2)
+                        Text("模型名含「\(rec.keyword)」，建议选择「\(rec.protocolKind.title)」（仅提示，不会自动修改你的选择）")
+                            .font(.caption2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(.orange)
+                    .padding(.top, 2)
                 }
             }
 
@@ -590,7 +651,7 @@ struct AISettingsSection: View {
                     Spacer()
                 }
 
-                Text("发送约 1 秒静音 WAV 测连通性，不录音、不弹麦克风权限。")
+                Text("发送内置中文测试音频（约 5 秒），验证是否真能转出文字；不录音、不弹麦克风权限。")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
 
@@ -599,13 +660,7 @@ struct AISettingsSection: View {
                     .foregroundStyle(.secondary)
 
                 if let result = asrTestResults[.custom] {
-                    Label(
-                        result.message,
-                        systemImage: result.success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(result.success ? Color.green : Color.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                    asrTestResultView(result)
                 }
             }
         }
@@ -635,7 +690,7 @@ struct AISettingsSection: View {
                 Spacer()
             }
 
-            Text("发送约 1 秒静音 WAV 测连通性，不录音、不弹麦克风权限。")
+            Text("发送内置中文测试音频（约 5 秒），验证是否真能转出文字；不录音、不弹麦克风权限。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
@@ -646,13 +701,7 @@ struct AISettingsSection: View {
             }
 
             if let result = asrTestResults[provider] {
-                Label(
-                    result.message,
-                    systemImage: result.success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                )
-                .font(.caption)
-                .foregroundStyle(result.success ? Color.green : Color.red)
-                .fixedSize(horizontal: false, vertical: true)
+                asrTestResultView(result)
             }
         }
     }
@@ -832,7 +881,7 @@ struct AISettingsSection: View {
     private var addCustomProfileButton: some View {
         Button {
             dismissKeyboard()
-            showAddCustomSheet = true
+            presentAddCustomProfile()
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus.circle.fill")
@@ -915,6 +964,108 @@ struct AISettingsSection: View {
         }
     }
 
+    private func asrProtocolChoiceRow(_ kind: CustomASRProtocol, recommended: CustomASRProtocol?) -> some View {
+        let isSelected = customASRProtocol == kind
+        let isRecommended = recommended == kind
+        return Button {
+            customASRProtocol = kind
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.body)
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .padding(.top, 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(kind.title)
+                            .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                            .foregroundStyle(.primary)
+                        if isRecommended {
+                            Text("推荐")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Color.accentColor.opacity(0.14), in: Capsule())
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    }
+                    Text(kind.plainDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(kind.technicalLabel)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .appGlassSurface(
+                cornerRadius: 12,
+                tint: isSelected ? Color.accentColor.opacity(0.08) : nil,
+                borderTint: isSelected ? Color.accentColor.opacity(0.45) : nil,
+                borderWidth: isSelected ? 1.0 : 0.5
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func asrTestResultView(_ result: AITestResult) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: result.success ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    .font(.caption)
+                Text(result.message)
+                    .font(.caption.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(result.success ? Color.green : Color.red)
+
+            if let transcript = result.transcript {
+                let comparison = DiaryAI.asrTestComparisonLines(transcript: transcript)
+                let actualText: AttributedString = {
+                    var label = AttributedString("转写结果：")
+                    label.foregroundColor = .secondary
+                    var value = AttributedString(transcript.isEmpty ? "（空文本）" : transcript)
+                    value.foregroundColor = transcript.isEmpty ? .secondary : .primary
+                    label.append(value)
+                    return label
+                }()
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("参考对照")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if let ms = result.elapsedMs {
+                            Text("\(ms) ms")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(comparison.expected)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(actualText)
+                        .font(.caption)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+        .padding(.top, 2)
+    }
+
     private func providerRowChrome(
         title: String,
         subtitle: String,
@@ -963,6 +1114,8 @@ struct AISettingsSection: View {
     // MARK: - State Loading & Persistence
 
     private func loadAllSettings() {
+        guard !didLoadSettings else { return }
+        didLoadSettings = true
         AIParser.migrateIfNeeded()
         selectedProvider = AIParser.currentProvider
         selectedASRProvider = AIParser.asrProvider
@@ -1194,7 +1347,12 @@ struct AISettingsSection: View {
                 let finalMsg = (res.success && unsavedChange)
                     ? "\(res.message)（尚未保存 Key，请点保存）"
                     : res.message
-                asrTestResults[provider] = AITestResult(success: res.success, message: finalMsg)
+                asrTestResults[provider] = AITestResult(
+                    success: res.success,
+                    message: finalMsg,
+                    transcript: res.transcript,
+                    elapsedMs: res.elapsedMs
+                )
                 showToast("\(provider.displayName) 转写：\(finalMsg)", res.success)
             }
         }
@@ -1228,7 +1386,12 @@ struct AISettingsSection: View {
                 let finalMsg = res.success
                     ? "\(res.message)（可保存并启用）"
                     : res.message
-                asrTestResults[.custom] = AITestResult(success: res.success, message: finalMsg)
+                asrTestResults[.custom] = AITestResult(
+                    success: res.success,
+                    message: finalMsg,
+                    transcript: res.transcript,
+                    elapsedMs: res.elapsedMs
+                )
                 showToast("自定义转写：\(finalMsg)", res.success)
             }
         }
@@ -1270,14 +1433,14 @@ struct AISettingsSection: View {
                     if res.success {
                         fetchedASRModels = res.models
                         asrFetchError = nil
-                        activeModelPicker = ModelPickerRequest(
+                        presentModelPicker(ModelPickerRequest(
                             provider: .qwen,
                             customProfileID: nil,
                             displayName: AIProvider.qwen.displayName,
                             purpose: .asr,
                             models: res.models,
                             currentModel: effectiveQwenASRModelDisplay
-                        )
+                        ))
                     } else {
                         asrFetchError = res.message
                         showToast(res.message, false)
@@ -1288,14 +1451,14 @@ struct AISettingsSection: View {
                         fetchedChatModels[provider] = res.models
                         chatFetchErrors.removeValue(forKey: provider)
                         let current = (models[provider] ?? provider.defaultModel).trimmingCharacters(in: .whitespacesAndNewlines)
-                        activeModelPicker = ModelPickerRequest(
+                        presentModelPicker(ModelPickerRequest(
                             provider: provider,
                             customProfileID: nil,
                             displayName: provider.displayName,
                             purpose: .chat,
                             models: res.models,
                             currentModel: current.isEmpty ? provider.defaultModel : current
-                        )
+                        ))
                     } else {
                         chatFetchErrors[provider] = res.message
                         showToast(res.message, false)
@@ -1309,26 +1472,26 @@ struct AISettingsSection: View {
         dismissKeyboard()
         if purpose == .asr {
             guard !fetchedASRModels.isEmpty else { return }
-            activeModelPicker = ModelPickerRequest(
+            presentModelPicker(ModelPickerRequest(
                 provider: .qwen,
                 customProfileID: nil,
                 displayName: AIProvider.qwen.displayName,
                 purpose: .asr,
                 models: fetchedASRModels,
                 currentModel: effectiveQwenASRModelDisplay
-            )
+            ))
         } else {
             let cached = fetchedChatModels[provider] ?? []
             guard !cached.isEmpty else { return }
             let current = (models[provider] ?? provider.defaultModel).trimmingCharacters(in: .whitespacesAndNewlines)
-            activeModelPicker = ModelPickerRequest(
+            presentModelPicker(ModelPickerRequest(
                 provider: provider,
                 customProfileID: nil,
                 displayName: provider.displayName,
                 purpose: .chat,
                 models: cached,
                 currentModel: current.isEmpty ? provider.defaultModel : current
-            )
+            ))
         }
     }
 
@@ -1358,14 +1521,14 @@ struct AISettingsSection: View {
                 if res.success {
                     fetchedCustomChatModels[profileID] = res.models
                     customChatFetchErrors.removeValue(forKey: profileID)
-                    activeModelPicker = ModelPickerRequest(
+                    presentModelPicker(ModelPickerRequest(
                         provider: .custom,
                         customProfileID: profileID,
                         displayName: label,
                         purpose: .chat,
                         models: res.models,
                         currentModel: currentModel
-                    )
+                    ))
                 } else {
                     customChatFetchErrors[profileID] = res.message
                     showToast(res.message, false)
@@ -1378,14 +1541,14 @@ struct AISettingsSection: View {
         dismissKeyboard()
         guard let profile = customProfiles.first(where: { $0.id == profileID }),
               let cached = fetchedCustomChatModels[profileID], !cached.isEmpty else { return }
-        activeModelPicker = ModelPickerRequest(
+        presentModelPicker(ModelPickerRequest(
             provider: .custom,
             customProfileID: profileID,
             displayName: profile.displayName,
             purpose: .chat,
             models: cached,
             currentModel: profile.trimmedModel
-        )
+        ))
     }
 
     private func fetchCustomASRModels() {
@@ -1413,14 +1576,14 @@ struct AISettingsSection: View {
                 if res.success {
                     fetchedCustomASRModels = res.models
                     customASRFetchError = nil
-                    activeModelPicker = ModelPickerRequest(
+                    presentModelPicker(ModelPickerRequest(
                         provider: .custom,
                         customProfileID: nil,
                         displayName: "自定义",
                         purpose: .asr,
                         models: res.models,
                         currentModel: currentModel
-                    )
+                    ))
                 } else {
                     customASRFetchError = res.message
                     showToast(res.message, false)
@@ -1432,14 +1595,14 @@ struct AISettingsSection: View {
     private func openFetchedCustomASRModels() {
         dismissKeyboard()
         guard !fetchedCustomASRModels.isEmpty else { return }
-        activeModelPicker = ModelPickerRequest(
+        presentModelPicker(ModelPickerRequest(
             provider: .custom,
             customProfileID: nil,
             displayName: "自定义",
             purpose: .asr,
             models: fetchedCustomASRModels,
             currentModel: customASRModelText.trimmingCharacters(in: .whitespacesAndNewlines)
-        )
+        ))
     }
 }
 

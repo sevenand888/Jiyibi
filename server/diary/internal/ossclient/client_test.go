@@ -313,3 +313,115 @@ func TestServiceErrorFormatAndRedaction(t *testing.T) {
 		t.Fatalf("unexpected list error format: %s", msg)
 	}
 }
+
+func TestPrefixSegmentConfinementAndListFiltering(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<ListBucketResult>
+  <IsTruncated>false</IsTruncated>
+  <CommonPrefixes><Prefix>xiaoer/data/</Prefix></CommonPrefixes>
+  <CommonPrefixes><Prefix>xiaoer/data-secret/</Prefix></CommonPrefixes>
+  <Contents>
+    <Key>xiaoer/data/ok.json</Key>
+    <Size>12</Size>
+    <ETag>"E1"</ETag>
+  </Contents>
+  <Contents>
+    <Key>xiaoer/data-secret/leak.json</Key>
+    <Size>12</Size>
+    <ETag>"E2"</ETag>
+  </Contents>
+  <Contents>
+    <Key>xiaoer/data/../escape.json</Key>
+    <Size>12</Size>
+    <ETag>"E3"</ETag>
+  </Contents>
+</ListBucketResult>`))
+	}))
+	defer srv.Close()
+
+	c, err := New(Options{
+		Endpoint:        srv.URL,
+		Bucket:          "example-diary-bucket",
+		Prefix:          "xiaoer/data",
+		AccessKeyID:     "TESTAK",
+		AccessKeySecret: "TESTSK",
+	})
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+	if c.Prefix() != "xiaoer/data/" {
+		t.Fatalf("prefix not normalized with trailing slash: %q", c.Prefix())
+	}
+
+	ctx := context.Background()
+	if _, err := c.Head(ctx, "xiaoer/data-secret/leak.json"); !errors.Is(err, ErrOutOfPrefix) {
+		t.Fatalf("sibling prefix head allowed: %v", err)
+	}
+	if _, err := c.GetRange(ctx, "xiaoer/data-secret/leak.json", 0, 10); !errors.Is(err, ErrOutOfPrefix) {
+		t.Fatalf("sibling prefix range allowed: %v", err)
+	}
+	if _, err := c.OpenStream(ctx, "xiaoer/data-secret/leak.json", 10); !errors.Is(err, ErrOutOfPrefix) {
+		t.Fatalf("sibling prefix stream allowed: %v", err)
+	}
+	if _, err := c.List(ctx, ListOptions{Prefix: "xiaoer/data-secret"}); !errors.Is(err, ErrOutOfPrefix) {
+		t.Fatalf("sibling prefix list allowed: %v", err)
+	}
+
+	listed, err := c.List(ctx, ListOptions{Prefix: "xiaoer/data"})
+	if err != nil {
+		t.Fatalf("exact base prefix list failed: %v", err)
+	}
+	if len(listed.Dirs) != 1 || listed.Dirs[0] != "xiaoer/data/" {
+		t.Fatalf("unexpected filtered dirs: %+v", listed.Dirs)
+	}
+	if len(listed.Objects) != 1 || listed.Objects[0].Key != "xiaoer/data/ok.json" {
+		t.Fatalf("unexpected filtered objects: %+v", listed.Objects)
+	}
+
+	sub, err := c.WithScope("xiaoer/data/reports")
+	if err != nil {
+		t.Fatalf("WithScope valid failed: %v", err)
+	}
+	if sub.Prefix() != "xiaoer/data/reports/" {
+		t.Fatalf("unexpected scoped prefix: %q", sub.Prefix())
+	}
+	if _, err := c.WithScope("xiaoer/data-other"); !errors.Is(err, ErrOutOfPrefix) {
+		t.Fatalf("WithScope sibling escape allowed: %v", err)
+	}
+	if _, err := c.WithScope("xiaoer/data/../escape"); err == nil {
+		t.Fatalf("WithScope traversal allowed")
+	}
+
+	// 18-case segment boundary matrix covering listKeyAllowed across exact, child, sibling, traversal, and root prefixes.
+	cases := []struct {
+		key  string
+		req  string
+		want bool
+	}{
+		{"xiaoer/data/a.json", "xiaoer/data/", true},
+		{"xiaoer/data/sub/a.json", "xiaoer/data/sub", true},
+		{"xiaoer/data/sub/a.json", "xiaoer/data/sub/", true},
+		{"xiaoer/data/sub-secret/a.json", "xiaoer/data/sub", false},
+		{"xiaoer/data/sub2/a.json", "xiaoer/data/sub/", false},
+		{"xiaoer/data-secret/a.json", "xiaoer/data", false},
+		{"xiaoer/data-secret/a.json", "xiaoer/data/", false},
+		{"xiaoer/data/../b.json", "xiaoer/data/", false},
+		{"xiaoer/data/./b.json", "xiaoer/data/", false},
+		{"xiaoer/data/a\\b.json", "xiaoer/data/", false},
+		{"xiaoer/data/\x00a.json", "xiaoer/data/", false},
+		{"other/a.json", "xiaoer/data/", false},
+		{"", "xiaoer/data/", false},
+		{"xiaoer/data/", "xiaoer/data/", true},
+		{"xiaoer/data/sub/", "xiaoer/data/sub/", true},
+		{"xiaoer/data/sub-x/", "xiaoer/data/sub", false},
+		{"xiaoer/data/deep/nested/file.json", "xiaoer/data/deep", true},
+		{"xiaoer/data/deepest/file.json", "xiaoer/data/deep", false},
+	}
+	for _, tc := range cases {
+		if got := c.listKeyAllowed(tc.key, tc.req); got != tc.want {
+			t.Fatalf("listKeyAllowed(%q, %q) = %v, want %v", tc.key, tc.req, got, tc.want)
+		}
+	}
+}

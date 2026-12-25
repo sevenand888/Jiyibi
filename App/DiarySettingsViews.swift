@@ -110,6 +110,61 @@ struct DiarySettingsSection: View {
             }
         }
 
+        Section("数据共享授权（按服务器独立）") {
+            Toggle(isOn: Binding(
+                get: { diaryStore.dataConsent.syncDailySpending },
+                set: { newVal in
+                    var next = diaryStore.dataConsent
+                    next.syncDailySpending = newVal
+                    diaryStore.updateDataConsent(next)
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("同步每日收支汇总")
+                    Text("仅含每日与分类合计，不含商户和备注")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Toggle(isOn: Binding(
+                get: { diaryStore.dataConsent.syncRecentTxs },
+                set: { newVal in
+                    var next = diaryStore.dataConsent
+                    next.syncRecentTxs = newVal
+                    diaryStore.updateDataConsent(next)
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("同步近期交易明细")
+                    Text("含商户、备注、金额、时间等明细")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Toggle(isOn: Binding(
+                get: { diaryStore.dataConsent.financeAskAllowOSS },
+                set: { newVal in
+                    var next = diaryStore.dataConsent
+                    next.financeAskAllowOSS = newVal
+                    diaryStore.updateDataConsent(next)
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("问账允许访问外部 OSS")
+                    Text("默认关闭；需服务端同时允许并支持按用途隔离")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Button("立即撤销当前服务器财务共享", role: .destructive) {
+                diaryStore.revokeAllFinanceDataSharing()
+                showToast("已撤销财务数据共享授权", true)
+            }
+        }
+
         Section("整理与导出") {
             Stepper("跨天切分：凌晨 \(diaryStore.dayRolloverHour):00", value: $diaryStore.dayRolloverHour, in: 0...6)
 

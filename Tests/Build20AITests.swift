@@ -303,7 +303,8 @@ struct Build20AITests {
         #expect(defaults.string(forKey: AIParser.providerDefaultsKey) == AIProvider.qwen.rawValue)
     }
 
-    @Test func silentWAVHeaderAndASRConnectivityTests() async {
+    @Test func bundledASRTestAudioAndKeywordVerification() async throws {
+        // Keep silent WAV helper verified for existing temp-file unit tests
         let wav = DiaryAI.makeSilentWAVData(durationSeconds: 1.0, sampleRate: 16000)
         #expect(wav.count == 44 + 32_000)
         #expect(String(decoding: wav[0..<4], as: UTF8.self) == "RIFF")
@@ -311,9 +312,40 @@ struct Build20AITests {
         #expect(String(decoding: wav[12..<16], as: UTF8.self) == "fmt ")
         #expect(String(decoding: wav[36..<40], as: UTF8.self) == "data")
 
+        // Bundled Chinese speech test clip decodes to ~4-6s 16kHz mono 16-bit PCM WAV
+        let bundledURL = try #require(Bundle.main.url(forResource: "asr_test", withExtension: "m4a"))
+        let bundledData = try Data(contentsOf: bundledURL)
+        #expect(bundledData.count > 5_000 && bundledData.count < 200_000)
+
+        let testWAV = try DiaryAI.loadBundledASRTestWAVData()
+        #expect(String(decoding: testWAV[0..<4], as: UTF8.self) == "RIFF")
+        #expect(String(decoding: testWAV[8..<12], as: UTF8.self) == "WAVE")
+        // 32,000 bytes/sec at 16kHz mono PCM16; expect roughly 3.5-7 seconds
+        let pcmBytes = testWAV.count - 44
+        #expect(pcmBytes > 32_000 * 3 && pcmBytes < 32_000 * 8)
+
         let box = RequestCaptureBox()
 
-        // Qwen HTTP 200 empty transcript -> connectivity success (no fallback)
+        // Qwen HTTP 200 matching keyword -> success with transcript & elapsedMs
+        let qwenOK = await DiaryAI.testASRConnection(
+            provider: .qwen,
+            baseURLOverride: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            modelOverride: "qwen3-asr-flash",
+            apiKeyOverride: "DUMMY_QWEN",
+            timeout: 300,
+            httpHandler: { req in
+                box.append(req)
+                let body = Data(#"{"id":"q-test","choices":[{"message":{"content":"正在测试语音转文字的音频，作者微信hs888p"}}]}"#.utf8)
+                return (body, httpResp(req.url!, status: 200))
+            }
+        )
+        #expect(qwenOK.success == true)
+        #expect(qwenOK.message.contains("qwen3-asr-flash"))
+        #expect(qwenOK.transcript == "正在测试语音转文字的音频，作者微信hs888p")
+        #expect(qwenOK.elapsedMs != nil)
+        #expect(box.all.last?.timeoutInterval == 300)
+
+        // Qwen HTTP 200 empty transcript -> failure warning possible wrong protocol
         let qwenEmpty = await DiaryAI.testASRConnection(
             provider: .qwen,
             baseURLOverride: "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -326,10 +358,42 @@ struct Build20AITests {
                 return (body, httpResp(req.url!, status: 200))
             }
         )
-        #expect(qwenEmpty.success == true)
-        #expect(qwenEmpty.message.contains("qwen3-asr-flash"))
-        #expect(qwenEmpty.message.contains("空文本"))
-        #expect(box.all.last?.timeoutInterval == 300)
+        #expect(qwenEmpty.success == false)
+        #expect(qwenEmpty.message.contains(DiaryAI.asrTestNoTextMessage))
+        #expect(qwenEmpty.transcript == "")
+        let emptyLines = DiaryAI.asrTestComparisonLines(transcript: "")
+        #expect(emptyLines.expected == "正确答案：正在测试语音转文字的音频，作者微信hs888p")
+        #expect(emptyLines.actual == "转写结果：（空文本）")
+
+        // Minor variance on WeChat ID (e.g. a device hearing "hs888p" as "vxhs888g")
+        // MUST still pass keyword verification while surfacing both lines for human comparison.
+        let varianceText = "正在测试语音转文字的音频，作者微信vxhs888g"
+        let varianceRes = DiaryAI.evaluateASRTestTranscript(varianceText, modelLabel: "qwen3-omni-flash", elapsedMs: 615)
+        #expect(varianceRes.success == true)
+        #expect(varianceRes.transcript == varianceText)
+        #expect(varianceRes.elapsedMs == 615)
+        #expect(varianceRes.message.contains("615 ms"))
+        let varianceLines = DiaryAI.asrTestComparisonLines(transcript: varianceText)
+        #expect(DiaryAI.asrTestExpectedPhrase == "正在测试语音转文字的音频，作者微信hs888p")
+        #expect(varianceLines.expected == "正确答案：正在测试语音转文字的音频，作者微信hs888p")
+        #expect(varianceLines.actual == "转写结果：正在测试语音转文字的音频，作者微信vxhs888g")
+
+        // Qwen HTTP 200 non-empty transcript without expected keywords -> failure warning
+        let qwenNoKeyword = await DiaryAI.testASRConnection(
+            provider: .qwen,
+            baseURLOverride: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            modelOverride: "qwen3-asr-flash",
+            apiKeyOverride: "DUMMY_QWEN",
+            timeout: 300,
+            httpHandler: { req in
+                box.append(req)
+                let body = Data(#"{"id":"q-test","choices":[{"message":{"content":"你好世界"}}]}"#.utf8)
+                return (body, httpResp(req.url!, status: 200))
+            }
+        )
+        #expect(qwenNoKeyword.success == false)
+        #expect(qwenNoKeyword.message.contains(DiaryAI.asrTestNoTextMessage))
+        #expect(qwenNoKeyword.transcript == "你好世界")
 
         // Qwen HTTP 401 -> failure with model name & reason, no fallback to DeepSeek
         let countBefore = box.all.count
@@ -350,7 +414,7 @@ struct Build20AITests {
         #expect(qwenFail.message.contains("401"))
         #expect(box.all.count == countBefore + 1)
 
-        // DeepSeek HTTP 200 empty transcript -> success naming DeepSeek ASR
+        // DeepSeek HTTP 200 empty transcript -> failure naming DeepSeek ASR + protocol hint
         let dsEmpty = await DiaryAI.testASRConnection(
             provider: .deepseek,
             baseURLOverride: "https://api.deepseek.com",
@@ -362,10 +426,51 @@ struct Build20AITests {
                 return (body, httpResp(req.url!, status: 200))
             }
         )
-        #expect(dsEmpty.success == true)
+        #expect(dsEmpty.success == false)
         #expect(dsEmpty.message.contains("DeepSeek ASR"))
-        #expect(dsEmpty.message.contains("空文本"))
+        #expect(dsEmpty.message.contains(DiaryAI.asrTestNoTextMessage))
         #expect(box.all.last?.timeoutInterval == 240)
+
+        // DeepSeek HTTP 200 matching keyword -> success
+        let dsOK = await DiaryAI.testASRConnection(
+            provider: .deepseek,
+            baseURLOverride: "https://api.deepseek.com",
+            apiKeyOverride: "DUMMY_DS",
+            timeout: 240,
+            httpHandler: { req in
+                let body = Data(#"{"request_id":"d-test","text":"语音转文字测试"}"#.utf8)
+                return (body, httpResp(req.url!, status: 200))
+            }
+        )
+        #expect(dsOK.success == true)
+        #expect(dsOK.transcript == "语音转文字测试")
+    }
+
+    @MainActor
+    @Test func aiSettingsModalPresenterManagesSingleSession() {
+        let presenter = AISettingsModalPresenter()
+        #expect(presenter.modelPicker == nil)
+
+        var selected: [String] = []
+        let req = ModelPickerRequest(
+            provider: .custom,
+            customProfileID: nil,
+            displayName: "自定义",
+            purpose: .asr,
+            models: ["qwen3-omni-flash", "whisper-1"],
+            currentModel: "qwen3-omni-flash"
+        )
+        presenter.modelPicker = .init(request: req) { chosen in
+            selected.append(chosen)
+        }
+        #expect(presenter.modelPicker?.request.id == req.id)
+        #expect(presenter.modelPicker?.request.models.count == 2)
+
+        presenter.modelPicker?.onSelect("whisper-1")
+        #expect(selected == ["whisper-1"])
+
+        presenter.modelPicker = nil
+        #expect(presenter.modelPicker == nil)
     }
 
     // MARK: - Task 4: Prompt hard rules & local fallback guardrails
@@ -671,7 +776,23 @@ struct Build20AITests {
             #expect(msg.contains("text"))
         }
 
-        // 6) testASRConnection(.custom) empty text -> success; missing text -> failure
+        // 6) testASRConnection(.custom): keyword transcript -> success; empty text -> protocol warning; missing text -> failure
+        let testOK = await DiaryAI.testASRConnection(
+            provider: .custom,
+            baseURLOverride: "https://relay.example.invalid",
+            modelOverride: "whisper-1",
+            apiKeyOverride: "DUMMY_KEY",
+            timeout: 321,
+            httpHandler: { req in
+                box.append(req)
+                return (Data(#"{"text":"正在测试语音转文字的音频"}"#.utf8), httpResp(req.url!, status: 200))
+            }
+        )
+        #expect(testOK.success == true)
+        #expect(testOK.message.contains("whisper-1"))
+        #expect(testOK.transcript == "正在测试语音转文字的音频")
+        #expect(box.all.last?.timeoutInterval == 321)
+
         let testEmpty = await DiaryAI.testASRConnection(
             provider: .custom,
             baseURLOverride: "https://relay.example.invalid",
@@ -683,9 +804,9 @@ struct Build20AITests {
                 return (Data(#"{"text":""}"#.utf8), httpResp(req.url!, status: 200))
             }
         )
-        #expect(testEmpty.success == true)
+        #expect(testEmpty.success == false)
         #expect(testEmpty.message.contains("whisper-1"))
-        #expect(testEmpty.message.contains("空文本"))
+        #expect(testEmpty.message.contains(DiaryAI.asrTestNoTextMessage))
         #expect(box.all.last?.timeoutInterval == 321)
 
         let testMissingText = await DiaryAI.testASRConnection(

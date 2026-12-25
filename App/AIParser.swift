@@ -118,10 +118,39 @@ enum CustomASRProtocol: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .multipart: "标准转写（multipart）"
-        case .chatCompletions: "聊天接口转写（Base64 + format）"
-        case .qwenChatCompletions: "千问聊天转写（Data URI）"
+        case .multipart: "官方转写接口"
+        case .chatCompletions: "聊天模型转写"
+        case .qwenChatCompletions: "千问 omni 专用"
         }
+    }
+
+    var plainDescription: String {
+        switch self {
+        case .multipart: "推荐，DeepSeek/千问官方 ASR 或 Whisper 兼容接口"
+        case .chatCompletions: "Gemini 等支持听音频的多模态聊天模型选这个"
+        case .qwenChatCompletions: "走中转站的千问 omni 模型选这个"
+        }
+    }
+
+    var technicalLabel: String {
+        switch self {
+        case .multipart: "标准转写（multipart /audio/transcriptions）"
+        case .chatCompletions: "聊天接口转写（Base64 + format /chat/completions）"
+        case .qwenChatCompletions: "千问聊天转写（Data URI /chat/completions）"
+        }
+    }
+
+    /// Recommends a protocol based on the model name (hint only; never overrides user selection).
+    static func recommended(forModel model: String) -> (protocolKind: CustomASRProtocol, keyword: String)? {
+        let lower = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lower.isEmpty else { return nil }
+        if lower.contains("omni") {
+            return (.qwenChatCompletions, "omni")
+        }
+        if lower.contains("gemini") {
+            return (.chatCompletions, "gemini")
+        }
+        return nil
     }
 }
 
@@ -255,6 +284,8 @@ enum ASRFallbackReason: String, Equatable, Sendable {
 struct AITestResult: Equatable, Sendable {
     var success: Bool
     var message: String
+    var transcript: String? = nil
+    var elapsedMs: Int? = nil
 }
 
 enum AIParseOutcome: String, Codable, Equatable, Sendable {

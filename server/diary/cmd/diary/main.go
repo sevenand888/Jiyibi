@@ -84,13 +84,45 @@ func main() {
 			"completion_tokens", e.CompletionTokens, "cost_cny", float64(micro)/1e6, "priced", priced)
 	}
 
-	importer := xiaoer.NewImporter(st, ossCli, cfg.Location)
-	consumptionScanner := xiaoer.NewConsumptionScanner(st, ossCli, cfg.Location)
-	// iRecorder summaries always use Qwen , independent
+	var xiaoerOSS, irecorderOSS, analyzeOSS, financeOSS *ossclient.Client
+	if ossCli != nil {
+		if cfg.XiaoerImportEnabled {
+			xiaoerOSS, err = ossCli.WithScope(cfg.XiaoerImportPrefix)
+			if err != nil {
+				slog.Error("invalid XIAOER_IMPORT_PREFIX", "err", err)
+				os.Exit(1)
+			}
+		}
+		if cfg.IRecorderImportEnabled {
+			irecorderOSS, err = ossCli.WithScope(cfg.IRecorderImportPrefix)
+			if err != nil {
+				slog.Error("invalid IRECORDER_IMPORT_PREFIX", "err", err)
+				os.Exit(1)
+			}
+		}
+		if cfg.AnalyzeAllowExternalData {
+			analyzeOSS, err = ossCli.WithScope(cfg.AnalyzeOSSPrefix)
+			if err != nil {
+				slog.Error("invalid ANALYZE_OSS_PREFIX", "err", err)
+				os.Exit(1)
+			}
+		}
+		if cfg.FinanceAllowOSS {
+			financeOSS, err = ossCli.WithScope(cfg.FinanceOSSPrefix)
+			if err != nil {
+				slog.Error("invalid FINANCE_OSS_PREFIX", "err", err)
+				os.Exit(1)
+			}
+		}
+	}
+
+	importer := xiaoer.NewImporter(st, xiaoerOSS, cfg.Location)
+	consumptionScanner := xiaoer.NewConsumptionScanner(st, nil, cfg.Location)
+	// iRecorder summaries always use Qwen, independent
 	// of the weekly-analysis provider switch.
 	var irecorderImporter *irecorder.Importer
-	if ossCli != nil {
-		irecorderImporter = irecorder.NewImporter(st, ossCli,
+	if irecorderOSS != nil {
+		irecorderImporter = irecorder.NewImporter(st, irecorderOSS,
 			irecorder.NewQwenSummarizer(cfg.QwenAPIKey, cfg.QwenBaseURL, cfg.QwenModelIRecorder, cfg.Location).
 				WithUsageHook(recordUsage),
 			cfg.Location)
@@ -105,6 +137,8 @@ func main() {
 	if prov == config.ProviderQwen {
 		financeModel = cfg.QwenModelFinance
 	}
+	allowAnalyzeExternal := cfg.AnalyzeAllowExternalData
+	allowAnalyzeOSS := cfg.AnalyzeAllowExternalData && analyzeOSS != nil
 	an := analyzer.NewWithOptions(st, analyzer.ProviderOptions{
 		Provider:           prov,
 		APIKey:             apiKey,
@@ -112,7 +146,9 @@ func main() {
 		Model:              model,
 		QwenConfigured:     cfg.QwenAPIKey != "",
 		DeepSeekConfigured: cfg.DeepSeekAPIKey != "",
-		OSSClient:          ossCli,
+		OSSClient:          analyzeOSS,
+		AllowExternalData:  &allowAnalyzeExternal,
+		AllowOSS:           &allowAnalyzeOSS,
 		MaxOSSBytes:        cfg.AnalyzeMaxOSSBytes,
 		Timeout:            time.Duration(cfg.AnalyzeTimeoutSec) * time.Second,
 		UsageHook:          recordUsage,
@@ -122,7 +158,8 @@ func main() {
 		APIKey:      apiKey,
 		BaseURL:     baseURL,
 		Model:       financeModel,
-		OSSClient:   ossCli,
+		OSSClient:   financeOSS,
+		AllowOSS:    cfg.FinanceAllowOSS,
 		MaxOSSBytes: cfg.AnalyzeMaxOSSBytes,
 		Timeout:     time.Duration(cfg.AnalyzeTimeoutSec) * time.Second,
 		UsageHook:   recordUsage,
@@ -145,7 +182,7 @@ func main() {
 			} else {
 				slog.Info("scheduler:xiaoer-import", "status", res.Status, "scanned", res.ScannedObjects, "imported", res.ImportedCount, "skipped", res.SkippedUnchanged, "bytes", res.BytesDownloaded)
 			}
-			// Consumption candidate scanner is disabled by default by default
+			// Consumption candidate scanner is disabled by default
 			// (Xiaoer audio recordings must not be linked to bills). Diary auxiliary
 			// import and health/footprint import above remain unchanged.
 			cRes := consumptionScanner.Run(runCtx, fireAt)

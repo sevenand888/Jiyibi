@@ -103,7 +103,7 @@ func TestConsumptionScannerDisabledByDefault(t *testing.T) {
 
 	sc := NewConsumptionScanner(st, cli, loc)
 	if sc.IsEnabled() {
-		t.Fatalf("consumption scanner must be disabled by default by default")
+		t.Fatalf("consumption scanner must be disabled by default")
 	}
 	res := sc.Run(ctx, now)
 	if !res.OK || res.Status != "disabled" || res.ScannedFiles != 0 || res.ContextCandidates != 0 || res.MissedCandidates != 0 {

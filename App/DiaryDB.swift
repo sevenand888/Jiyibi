@@ -184,6 +184,28 @@ actor DiaryDB {
         migrator.registerMigration("004-diary-photo-cleanup") { db in
             try db.execute(sql: "CREATE TABLE diary_photo_cleanup (file_name TEXT PRIMARY KEY)")
         }
+        migrator.registerMigration("005-sync-scope-and-pending-reads") { db in
+            try db.execute(sql: """
+            CREATE TABLE IF NOT EXISTS sync_scope_state (
+                scope_key TEXT PRIMARY KEY,
+                server_instance_id TEXT NOT NULL DEFAULT '',
+                recovery_generation INTEGER NOT NULL DEFAULT 1,
+                entries_cursor INTEGER NOT NULL DEFAULT 0,
+                digests_cursor INTEGER NOT NULL DEFAULT 0,
+                reports_seq_cursor INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS pending_report_reads (
+                server_scope TEXT NOT NULL,
+                report_id TEXT NOT NULL,
+                read_at_ms INTEGER NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY(server_scope, report_id)
+            );
+            """)
+        }
         return migrator
     }
 
@@ -835,6 +857,101 @@ actor DiaryDB {
                 digest_cursor = MAX(digest_cursor, ?), last_reports_since = MAX(last_reports_since, ?) WHERE id = 1
             """, arguments: [response.serverTime > 0 ? response.serverTime : Self.ms(from: Date()), response.serverCursor, response.digestCursor, response.reports.map(\.createdAt).max() ?? 0])
             return DiarySyncApplicationResult(acknowledgedEntries: acknowledgedEntries, acknowledgedDigests: acknowledgedDigests, localFilesToDelete: files)
+        }
+    }
+
+    // MARK: - Durable Pending Report Reads & Sync Scope State (Packages 4 & 5)
+
+    func markReportReadWithOutbox(id: String, readAt: Date, serverScope: String) throws {
+        let ms = Self.ms(from: readAt)
+        try write { db in
+            try db.execute(sql: """
+            UPDATE analysis_reports SET read_at = COALESCE(read_at, ?) WHERE id = ?;
+            """, arguments: [ms, id])
+            if !serverScope.isEmpty {
+                try db.execute(sql: """
+                INSERT INTO pending_report_reads(server_scope, report_id, read_at_ms, attempts, last_error, created_at)
+                VALUES (?, ?, ?, 0, '', ?)
+                ON CONFLICT(server_scope, report_id) DO UPDATE SET
+                    read_at_ms = MIN(pending_report_reads.read_at_ms, excluded.read_at_ms);
+                """, arguments: [serverScope, id, ms, ms])
+            }
+        }
+    }
+
+    func fetchPendingReportReads(serverScope: String) throws -> [PendingReportReadRecord] {
+        try read { db in
+            let rows = try Row.fetchAll(db, sql: """
+            SELECT server_scope, report_id, read_at_ms, attempts, last_error, created_at
+            FROM pending_report_reads
+            WHERE server_scope = ?
+            ORDER BY created_at ASC, report_id ASC;
+            """, arguments: [serverScope])
+            return rows.map {
+                PendingReportReadRecord(
+                    serverScope: $0["server_scope"],
+                    reportId: $0["report_id"],
+                    readAtMs: $0["read_at_ms"],
+                    attempts: $0["attempts"],
+                    lastError: $0["last_error"],
+                    createdAtMs: $0["created_at"]
+                )
+            }
+        }
+    }
+
+    func removePendingReportRead(serverScope: String, reportId: String) throws {
+        try write { db in
+            try db.execute(sql: """
+            DELETE FROM pending_report_reads WHERE server_scope = ? AND report_id = ?;
+            """, arguments: [serverScope, reportId])
+        }
+    }
+
+    func recordPendingReportReadFailure(serverScope: String, reportId: String, error: String) throws {
+        try write { db in
+            try db.execute(sql: """
+            UPDATE pending_report_reads
+            SET attempts = attempts + 1, last_error = ?
+            WHERE server_scope = ? AND report_id = ?;
+            """, arguments: [error, serverScope, reportId])
+        }
+    }
+
+    func fetchSyncScopeState(scopeKey: String) throws -> SyncScopeStateRecord? {
+        try read { db in
+            guard let row = try Row.fetchOne(db, sql: """
+            SELECT scope_key, server_instance_id, recovery_generation, entries_cursor, digests_cursor, reports_seq_cursor, updated_at
+            FROM sync_scope_state WHERE scope_key = ?;
+            """, arguments: [scopeKey]) else { return nil }
+            return SyncScopeStateRecord(
+                scopeKey: row["scope_key"],
+                serverInstanceId: row["server_instance_id"],
+                recoveryGeneration: row["recovery_generation"],
+                entriesCursor: row["entries_cursor"],
+                digestsCursor: row["digests_cursor"],
+                reportsSeqCursor: row["reports_seq_cursor"],
+                updatedAtMs: row["updated_at"]
+            )
+        }
+    }
+
+    func saveSyncScopeState(_ state: SyncScopeStateRecord) throws {
+        try write { db in
+            try db.execute(sql: """
+            INSERT INTO sync_scope_state(scope_key, server_instance_id, recovery_generation, entries_cursor, digests_cursor, reports_seq_cursor, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(scope_key) DO UPDATE SET
+                server_instance_id = excluded.server_instance_id,
+                recovery_generation = excluded.recovery_generation,
+                entries_cursor = excluded.entries_cursor,
+                digests_cursor = excluded.digests_cursor,
+                reports_seq_cursor = excluded.reports_seq_cursor,
+                updated_at = excluded.updated_at;
+            """, arguments: [
+                state.scopeKey, state.serverInstanceId, state.recoveryGeneration,
+                state.entriesCursor, state.digestsCursor, state.reportsSeqCursor, state.updatedAtMs
+            ])
         }
     }
 

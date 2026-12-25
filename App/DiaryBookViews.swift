@@ -364,6 +364,7 @@ struct DiaryAnalysisView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .appGlassCard(cornerRadius: 18, padding: 14)
+                            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }

@@ -1,0 +1,13 @@
+{
+  "protocol_version": 2,
+  "server_instance_id": "00000000-0000-4000-8000-000000000001",
+  "recovery_generation": 1,
+  "server_cursor": -1,
+  "server_time": 1766203600000,
+  "accepted_ids": null,
+  "conflicts": [],
+  "changes": [],
+  "digest_accepted_ids": [],
+  "digest_conflicts": [],
+  "digest_changes": []
+}

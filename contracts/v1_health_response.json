@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "version": "1.5.3",
+  "uptime_sec": 120,
+  "entries_count": 12,
+  "digests_count": 3,
+  "reports_count": 1,
+  "spending_days_count": 5,
+  "deepseek_configured": false,
+  "last_analyze_at": 1700000000000,
+  "last_analyze_status": "skipped_no_api_key",
+  "last_analyze_error": "",
+  "next_analyze_at": 1700500000000,
+  "last_backup_at": 1700000000000
+}

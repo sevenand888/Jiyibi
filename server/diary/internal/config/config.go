@@ -56,6 +56,17 @@ type Config struct {
 	XiaoerOSSAccessKeyID     string
 	XiaoerOSSAccessKeySecret string
 
+	// Purpose-scoped external data policies (Package 2).
+	// FinanceAllowOSS defaults to false (explicit opt-in required).
+	XiaoerImportEnabled      bool
+	IRecorderImportEnabled   bool
+	AnalyzeAllowExternalData bool
+	FinanceAllowOSS          bool
+	XiaoerImportPrefix       string
+	IRecorderImportPrefix    string
+	AnalyzeOSSPrefix         string
+	FinanceOSSPrefix         string
+
 	Location           *time.Location
 	TZName             string
 	AnalyzeWeekday     time.Weekday
@@ -118,6 +129,15 @@ type rawEnv struct {
 	XiaoerOSSAccessKeyID     trimmedString `env:"XIAOER_OSS_ACCESS_KEY_ID"`
 	XiaoerOSSAccessKeySecret trimmedString `env:"XIAOER_OSS_ACCESS_KEY_SECRET"`
 
+	XiaoerImportEnabled      optBool       `env:"XIAOER_IMPORT_ENABLED"`
+	IRecorderImportEnabled   optBool       `env:"IRECORDER_IMPORT_ENABLED"`
+	AnalyzeAllowExternalData optBool       `env:"ANALYZE_ALLOW_EXTERNAL_DATA"`
+	FinanceAllowOSS          optBool       `env:"FINANCE_ALLOW_OSS"`
+	XiaoerImportPrefix       trimmedString `env:"XIAOER_IMPORT_PREFIX"`
+	IRecorderImportPrefix    trimmedString `env:"IRECORDER_IMPORT_PREFIX"`
+	AnalyzeOSSPrefix         trimmedString `env:"ANALYZE_OSS_PREFIX"`
+	FinanceOSSPrefix         trimmedString `env:"FINANCE_OSS_PREFIX"`
+
 	AnalyzeWeekday     optInt   `env:"DIARY_ANALYZE_WEEKDAY"`
 	AnalyzeHour        optInt   `env:"DIARY_ANALYZE_HOUR"`
 	AnalyzeMinute      optInt   `env:"DIARY_ANALYZE_MINUTE"`
@@ -165,6 +185,18 @@ func (o optInt64) or(fallback int64) int64 {
 	return o.value
 }
 
+type optBool struct {
+	value bool
+	ok    bool
+}
+
+func (o optBool) or(fallback bool) bool {
+	if !o.ok {
+		return fallback
+	}
+	return o.value
+}
+
 func parseRawEnv() (rawEnv, error) {
 	var raw rawEnv
 	err := env.ParseWithOptions(&raw, env.Options{
@@ -185,6 +217,13 @@ func parseRawEnv() (rawEnv, error) {
 					return optInt64{}, nil
 				}
 				return optInt64{value: n, ok: true}, nil
+			},
+			reflect.TypeOf(optBool{}): func(v string) (any, error) {
+				b, err := strconv.ParseBool(strings.TrimSpace(v))
+				if err != nil {
+					return optBool{}, nil
+				}
+				return optBool{value: b, ok: true}, nil
 			},
 		},
 	})
@@ -256,6 +295,7 @@ func Load() (Config, error) {
 
 	ossEndpoint := strings.TrimRight(string(raw.XiaoerOSSEndpoint), "/")
 	ossPrefix := strings.TrimLeft(string(raw.XiaoerOSSPrefix), "/")
+	ossReady := ossEndpoint != "" && ossBucket != "" && string(raw.XiaoerOSSAccessKeyID) != "" && string(raw.XiaoerOSSAccessKeySecret) != ""
 
 	return Config{
 		ListenAddr:               raw.ListenAddr.or("0.0.0.0:18082"),
@@ -278,6 +318,14 @@ func Load() (Config, error) {
 		XiaoerOSSPrefix:          ossPrefix,
 		XiaoerOSSAccessKeyID:     string(raw.XiaoerOSSAccessKeyID),
 		XiaoerOSSAccessKeySecret: string(raw.XiaoerOSSAccessKeySecret),
+		XiaoerImportEnabled:      raw.XiaoerImportEnabled.or(ossReady),
+		IRecorderImportEnabled:   raw.IRecorderImportEnabled.or(ossReady),
+		AnalyzeAllowExternalData: raw.AnalyzeAllowExternalData.or(ossReady),
+		FinanceAllowOSS:          raw.FinanceAllowOSS.or(false),
+		XiaoerImportPrefix:       strings.TrimLeft(string(raw.XiaoerImportPrefix), "/"),
+		IRecorderImportPrefix:    strings.TrimLeft(string(raw.IRecorderImportPrefix), "/"),
+		AnalyzeOSSPrefix:         strings.TrimLeft(string(raw.AnalyzeOSSPrefix), "/"),
+		FinanceOSSPrefix:         strings.TrimLeft(string(raw.FinanceOSSPrefix), "/"),
 		Location:                 loc,
 		TZName:                   tzName,
 		AnalyzeWeekday:           weekday,
