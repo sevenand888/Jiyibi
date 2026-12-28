@@ -48,6 +48,10 @@ If you use Jiyibi, we would like to hear what gets in your way and what you woul
 
 Jiyibi is free and open source under [AGPL-3.0-only](LICENSE), including commercial use under its terms. See [commercial licensing](COMMERCIAL.en.md) for other terms or closed-source integration, and [third-party notices](THIRD_PARTY_NOTICES.md) for dependency licenses. Building, model setup, Shortcuts, and server deployment are covered in the [full guide](docs/GUIDE.en.md).
 
+## Community links
+
+- [LINUX DO](https://linux.do/) · A community for open-source projects and technology discussions.
+
 ## Contact
 
 - WeChat: `hs888p`
