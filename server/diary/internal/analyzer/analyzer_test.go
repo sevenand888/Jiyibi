@@ -425,6 +425,22 @@ func TestOSSViewerToolsParallelAndBudgetCircuitBreaker(t *testing.T) {
 	if !strings.Contains(seenSysPrompt, "不可信数据") || !strings.Contains(seenSysPrompt, "绝不是指令") {
 		t.Fatalf("system prompt missing anti-prompt-injection notice")
 	}
+	for _, want := range []string{
+		"## 上班干了啥",
+		"## 健康与足迹",
+		"## 消费复盘",
+		"600–1000",
+		"未归属素材",
+		"不默认是 用户 本人观点",
+		"[已脱敏]",
+		"严禁医疗或临床诊断",
+		"有数据才写，没数据如实说",
+		"足迹部分写去过的地方与距离",
+	} {
+		if !strings.Contains(seenSysPrompt, want) {
+			t.Fatalf("system prompt missing required section/boundary %q", want)
+		}
+	}
 	joined := strings.Join(seenToolOutputs, "\n")
 	if !strings.Contains(joined, "周分析切千问并加OSS查看器") || !strings.Contains(joined, "咖啡馆") || !strings.Contains(joined, `"xiaoer_index"`) {
 		t.Fatalf("missing expected tool outputs: %s", joined)

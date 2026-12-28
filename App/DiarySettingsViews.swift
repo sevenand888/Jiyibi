@@ -152,7 +152,7 @@ struct DiarySettingsSection: View {
                 }
             )) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("问账允许访问外部 OSS")
+                    Text("问一问允许访问外部 OSS")
                     Text("默认关闭；需服务端同时允许并支持按用途隔离")
                         .font(.caption)
                         .foregroundStyle(.secondary)

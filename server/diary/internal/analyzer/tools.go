@@ -66,6 +66,15 @@ func NewOSSViewer(oss *ossclient.Client, loc *time.Location, maxBytes int64) *OS
 	}
 }
 
+// WithKeyFilter restricts OSS viewer access to objects for which allow(key) returns true.
+// Filtered objects are hidden from list_oss and blocked before any OSS read/head/budget charge.
+func (v *OSSViewer) WithKeyFilter(allow func(key string) bool) *OSSViewer {
+	if v != nil && v.exec != nil {
+		v.exec.keyFilter = allow
+	}
+	return v
+}
+
 func (v *OSSViewer) ToolDefs() []map[string]any {
 	all := openAIToolDefs()
 	out := make([]map[string]any, 0, len(all))
@@ -141,6 +150,7 @@ type toolExecutor struct {
 	oss       *ossclient.Client
 	loc       *time.Location
 	budget    *byteBudget
+	keyFilter func(key string) bool
 	callCount atomic.Int64
 }
 
@@ -311,6 +321,9 @@ func (te *toolExecutor) listOSS(ctx context.Context, rawArgs string) toolExecRes
 	}
 	objs := make([]item, 0, len(res.Objects))
 	for _, o := range res.Objects {
+		if te.keyFilter != nil && !te.keyFilter(o.Key) {
+			continue
+		}
 		lm := ""
 		if !o.LastModified.IsZero() {
 			lm = o.LastModified.In(te.loc).Format(time.RFC3339)
@@ -340,6 +353,9 @@ func (te *toolExecutor) readOSS(ctx context.Context, rawArgs string) toolExecRes
 	}
 	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil || strings.TrimSpace(args.Key) == "" {
 		return jsonResult(map[string]any{"error": "invalid arguments: key is required"}, false)
+	}
+	if te.keyFilter != nil && !te.keyFilter(args.Key) {
+		return jsonResult(map[string]any{"error": "access to this OSS object is blocked"}, false)
 	}
 	if args.Offset < 0 {
 		return jsonResult(map[string]any{"error": "offset must be >= 0"}, false)
@@ -462,6 +478,9 @@ func (te *toolExecutor) searchOSS(ctx context.Context, rawArgs string) toolExecR
 			break
 		}
 		if !obj.Readable || obj.Size == 0 {
+			continue
+		}
+		if te.keyFilter != nil && !te.keyFilter(obj.Key) {
 			continue
 		}
 		if obj.Size > maxSearchFileBytes {
@@ -617,6 +636,9 @@ func (te *toolExecutor) extractJSON(ctx context.Context, rawArgs string) toolExe
 	}
 	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil || strings.TrimSpace(args.Key) == "" {
 		return jsonResult(map[string]any{"error": "invalid arguments: key and path are required"}, false)
+	}
+	if te.keyFilter != nil && !te.keyFilter(args.Key) {
+		return jsonResult(map[string]any{"error": "access to this OSS object is blocked"}, false)
 	}
 	if !ossclient.IsJSONKey(args.Key) {
 		return jsonResult(map[string]any{"error": "extract_json only supports .json objects"}, false)

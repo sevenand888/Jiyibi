@@ -172,7 +172,7 @@ func TestPurposeConsentIsolationAndForgedToolRejection(t *testing.T) {
 		t.Fatalf("unexpected health capabilities/policy: caps=%+v policy=%+v", caps, policy)
 	}
 
-	// Finance ask without allow_oss registers ONLY finance tools (no OSS, no diary)
+	// Finance/问一问 ask without allow_oss registers ONLY read-only DB/snapshot tools (no OSS, no combined get_diary_data)
 	body, _ := json.Marshal(map[string]any{"question": "花了多少"})
 	req = httptest.NewRequest(http.MethodPost, "/diary/finance/ask", bytes.NewReader(body))
 	req.Header.Set("Authorization", "Bearer tok")
@@ -182,7 +182,7 @@ func TestPurposeConsentIsolationAndForgedToolRejection(t *testing.T) {
 		t.Fatalf("finance ask failed: %d %s", rec.Code, rec.Body.String())
 	}
 	for _, tl := range financeTools {
-		if strings.Contains(tl, "oss") || strings.Contains(tl, "diary") {
+		if strings.Contains(tl, "oss") || tl == "get_diary_data" || tl == "extract_json" {
 			t.Fatalf("unauthorized tool registered in finance scope: %s", tl)
 		}
 	}

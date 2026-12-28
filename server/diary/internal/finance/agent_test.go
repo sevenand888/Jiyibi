@@ -15,7 +15,7 @@ import (
 	"jiyibi-diary/internal/store"
 )
 
-func TestFinanceAgentNoDiaryAccessAndTools(t *testing.T) {
+func TestFinanceAgentCrossDomainReadOnlyAndHardBoundaries(t *testing.T) {
 	ctx := context.Background()
 	loc := time.FixedZone("Asia/Shanghai", 8*3600)
 	st, err := store.Open(filepath.Join(t.TempDir(), "diary.sqlite"))
@@ -24,20 +24,37 @@ func TestFinanceAgentNoDiaryAccessAndTools(t *testing.T) {
 	}
 	defer st.Close()
 
-	// Seed a secret diary entry that MUST NEVER be visible to the finance agent.
-	const diarySecret = "DIARY_SECRET_NEVER_LEAK_TO_FINANCE"
+	// Seed diary, Xiaoer health + blocked summary/conversations, work card, and weekly report.
+	const diaryText = "今天加班改完睡眠修复，中午吃了猪脚饭"
+	const xiaoerSecret = "XIAOER_UNATTRIBUTED_NEVER_LEAK"
 	_, _ = st.Sync(ctx, store.SyncRequest{
 		Entries: []store.DiaryEntry{
 			{
 				ID: "11111111-1111-1111-1111-111111111111", DayKey: "2026-12-21",
 				CreatedAt: 1700000000000, UpdatedAt: 1700000000000,
-				Text: diarySecret, RawText: diarySecret, Source: "text", Revision: 1,
+				Text: diaryText, RawText: diaryText, Source: "text", Revision: 1,
 			},
 		},
 	}, 1700000000000)
+	_ = st.UpsertXiaoerDailyAsset(ctx, store.XiaoerDailyAsset{
+		DayKey: "2026-12-21", Kind: store.XiaoerCategoryHealth,
+		SourceKey: "健康/2026/12/21/health.json", SourceETag: "e1",
+		Payload: []byte(`{"sleep":{"total_minutes":420}}`), UpdatedAt: 1700000000000,
+	})
+	_ = st.UpsertXiaoerDailyAsset(ctx, store.XiaoerDailyAsset{
+		DayKey: "2026-12-21", Kind: store.XiaoerCategorySummary,
+		SourceKey: "饭耳/记录/2026/12/21/饭耳总结.json", SourceETag: "e2",
+		Payload: []byte(`{"summary":"` + xiaoerSecret + `"}`), UpdatedAt: 1700000000000,
+	})
+	_ = st.UpsertXiaoerDailyAsset(ctx, store.XiaoerDailyAsset{
+		DayKey: "2026-12-21", Kind: "conversations",
+		SourceKey: "饭耳/记录/2026/12/21/饭耳记录.json", SourceETag: "e3",
+		Payload: []byte(`{"conversations":[{"summary":"` + xiaoerSecret + `"}]}`), UpdatedAt: 1700000000000,
+	})
 
 	var round atomic.Int32
 	var seenToolNames string
+	var seenSystemPrompt string
 	var seenToolResults []string
 
 	llmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +68,9 @@ func TestFinanceAgentNoDiaryAccessAndTools(t *testing.T) {
 			seenToolNames = string(rawTools)
 		}
 		for _, m := range req.Messages {
+			if m.Role == "system" && seenSystemPrompt == "" {
+				seenSystemPrompt = m.Content
+			}
 			if m.Role == "tool" {
 				seenToolResults = append(seenToolResults, m.Content)
 			}
@@ -67,8 +87,10 @@ func TestFinanceAgentNoDiaryAccessAndTools(t *testing.T) {
 						"tool_calls": []map[string]any{
 							{"id": "c1", "type": "function", "function": map[string]string{"name": "summarize_spending", "arguments": `{"start_day":"2026-12-11","end_day":"2027-01-10","group_by":"category"}`}},
 							{"id": "c2", "type": "function", "function": map[string]string{"name": "get_budget_status", "arguments": `{}`}},
-							// Attempt to call forbidden diary tool — must be rejected!
-							{"id": "c3", "type": "function", "function": map[string]string{"name": "get_diary_data", "arguments": `{"start_day":"2026-12-01","end_day":"2026-12-31"}`}},
+							{"id": "c3", "type": "function", "function": map[string]string{"name": "query_diary", "arguments": `{"start_day":"2026-12-20","end_day":"2026-12-22"}`}},
+							{"id": "c4", "type": "function", "function": map[string]string{"name": "query_health_footprint", "arguments": `{"start_day":"2026-12-20","end_day":"2026-12-22"}`}},
+							// Attempt to call forbidden weekly analyzer combined tool — must be rejected!
+							{"id": "c5", "type": "function", "function": map[string]string{"name": "get_diary_data", "arguments": `{"start_day":"2026-12-01","end_day":"2026-12-31"}`}},
 						},
 					},
 				}},
@@ -78,7 +100,7 @@ func TestFinanceAgentNoDiaryAccessAndTools(t *testing.T) {
 				"choices": []map[string]any{{
 					"message": map[string]any{
 						"role":    "assistant",
-						"content": "本周期支出 ¥38.50（餐饮·午餐 ¥28.00，零食 ¥10.50）。",
+						"content": "2026-12-21 支出 ¥38.50，睡眠 420 分钟。",
 					},
 				}},
 			})
@@ -93,7 +115,7 @@ func TestFinanceAgentNoDiaryAccessAndTools(t *testing.T) {
 	}, loc)
 
 	resp := agent.Ask(ctx, AskRequest{
-		Question: "本周期餐饮·午餐和零食各花了多少？",
+		Question: "2026-12-21 花了多少、睡了多久、日记写了啥？",
 		LedgerSnapshot: &LedgerSnapshot{
 			TotalTransactions: ptr(2),
 			CycleStart:        "2026-12-11",
@@ -106,15 +128,31 @@ func TestFinanceAgentNoDiaryAccessAndTools(t *testing.T) {
 		},
 	}, now)
 
-	if !resp.OK || resp.Status != "ok" || resp.ToolRounds != 2 || resp.ToolCalls != 3 {
-		t.Fatalf("unexpected finance ask response: %+v", resp)
+	if !resp.OK || resp.Status != "ok" || resp.ToolRounds != 2 || resp.ToolCalls != 5 {
+		t.Fatalf("unexpected ask response: %+v", resp)
+	}
+	for _, want := range []string{"query_transactions", "summarize_spending", "get_budget_status", "query_diary", "query_analysis_reports", "query_work_cards", "query_health_footprint"} {
+		if !strings.Contains(seenToolNames, `"`+want+`"`) {
+			t.Fatalf("expected tool %s to be advertised: %s", want, seenToolNames)
+		}
 	}
 	if strings.Contains(seenToolNames, "get_diary_data") {
-		t.Fatalf("finance agent MUST NOT advertise get_diary_data tool!")
+		t.Fatalf("问一问 agent MUST NOT advertise get_diary_data tool!")
+	}
+	for _, wantPrompt := range []string{"问一问", "声纹未校准", "iRecorder", "原始打字不落库", "只读", "YYYY-MM-DD", "睡眠"} {
+		if !strings.Contains(seenSystemPrompt, wantPrompt) {
+			t.Fatalf("system prompt missing %q: %s", wantPrompt, seenSystemPrompt)
+		}
 	}
 	joined := strings.Join(seenToolResults, "\n")
-	if strings.Contains(joined, diarySecret) {
-		t.Fatalf("diary entry leaked into finance agent tool output!")
+	if !strings.Contains(joined, diaryText) {
+		t.Fatalf("expected query_diary to return diary entry: %s", joined)
+	}
+	if !strings.Contains(joined, "420") {
+		t.Fatalf("expected query_health_footprint to return sleep summary: %s", joined)
+	}
+	if strings.Contains(joined, xiaoerSecret) {
+		t.Fatalf("unattributed Xiaoer summary/conversations leaked into tool output: %s", joined)
 	}
 	if !strings.Contains(joined, "餐饮·午餐") || !strings.Contains(joined, "零食") {
 		t.Fatalf("secondary categories missing in summarize_spending output: %s", joined)

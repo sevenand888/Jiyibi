@@ -87,10 +87,10 @@ enum FinanceAskConsentGate {
     static func blockingReason(allowOSS: Bool, health: DiaryHealthResponse?) -> String? {
         guard allowOSS else { return nil }
         guard let health, (health.protocolVersion ?? 1) >= 2, health.capabilities?.purposeConsent == true else {
-            return "当前日记服务不支持按用途隔离外部 OSS 授权，已阻止本次带 OSS 的问账请求。请先测试连接确认能力或关闭「问账访问外部 OSS」。"
+            return "当前日记服务不支持按用途隔离外部 OSS 授权，已阻止本次带 OSS 的问一问请求。请先测试连接确认能力或关闭「问一问允许访问外部 OSS」。"
         }
         if health.dataPolicy?.financeAllowOSS != true {
-            return "当前服务端策略已禁止财务问账访问外部 OSS 资料，请关闭该选项后重试。"
+            return "当前服务端策略已禁止问一问访问外部 OSS 资料，请关闭该选项后重试。"
         }
         return nil
     }

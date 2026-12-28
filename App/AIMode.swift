@@ -399,7 +399,7 @@ struct AIModeSettingsCard: View {
                 Divider()
                 matrixRow(label: "语音转写", c1: "离线", c2: "云端", c3: "云端")
                 Divider()
-                matrixRow(label: "问账/AI补全", c1: "提示", c2: "即时", c3: "即时")
+                matrixRow(label: "问一问/AI补全", c1: "提示", c2: "即时", c3: "即时")
                 Divider()
                 matrixRow(label: "手动整理稿", c1: "提示", c2: "可点", c3: "随时")
                 Divider()

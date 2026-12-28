@@ -642,7 +642,7 @@ func (s *Server) handleFinanceAsk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, finance.AskResponse{
 			OK:     false,
 			Status: "error",
-			Error:  "财务问账服务未初始化",
+			Error:  "问一问服务未初始化",
 		})
 		return
 	}

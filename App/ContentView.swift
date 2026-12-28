@@ -250,10 +250,10 @@ struct ContentView: View {
 
     private var centerPlusMenu: some View {
         VStack(spacing: 10) {
-            centerMenuItem(id: "menu_agent", title: "财务 agent 问账", symbol: "chart.bar.doc.horizontal.fill", tint: AppGlassTheme.menuAgentTint) {
+            centerMenuItem(id: "menu_agent", title: "问一问", symbol: "chart.bar.doc.horizontal.fill", tint: AppGlassTheme.menuAgentTint) {
                 closeCenterMenu()
                 guard modeStore.mode.allowsManualPureAI else {
-                    saverPromptFeature = "财务 agent 问账"
+                    saverPromptFeature = "问一问"
                     return
                 }
                 showFinanceAgent = true

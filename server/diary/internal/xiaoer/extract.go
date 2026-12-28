@@ -5,6 +5,7 @@ import (
 	"math"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -492,7 +493,8 @@ func ExtractManifest(raw []byte, objectKey, dayKey string) (json.RawMessage, err
 	})
 }
 
-// ExtractHealthSummary extracts compact numeric/scalar health metrics while dropping large raw series.
+// ExtractHealthSummary extracts compact numeric/scalar health metrics and structured
+// sleep analysis summaries while dropping raw sample arrays so series are never collapsed away.
 func ExtractHealthSummary(raw []byte, ext, objectKey, dayKey string) (json.RawMessage, error) {
 	ext = strings.ToLower(ext)
 	if ext != ".json" {
@@ -502,10 +504,520 @@ func ExtractHealthSummary(raw []byte, ext, objectKey, dayKey string) (json.RawMe
 	if !ok {
 		return json.Marshal(map[string]any{"day_key": dayKey, "object_key": objectKey, "parse_error": "invalid_json"})
 	}
-	out := compactValue(root, 0).(map[string]any)
+	out := make(map[string]any, min(len(root)+3, 64))
+	var sleepSummary map[string]any
+	count := 0
+	for k, v := range root {
+		if k == "series" {
+			if rawSeries := asSlice(v); rawSeries != nil {
+				items, sleep := summarizeHealthSeries(rawSeries)
+				out["series"] = items
+				if sleep != nil && sleepSummary == nil {
+					sleepSummary = sleep
+				}
+				continue
+			}
+		}
+		if sub := asMap(v); sub != nil && (k == "data" || k == "day" || k == "result") {
+			if rawSeries := asSlice(sub["series"]); rawSeries != nil {
+				compacted := compactMapSkippingKey(sub, 2, "series")
+				items, sleep := summarizeHealthSeries(rawSeries)
+				compacted["series"] = items
+				if sleep != nil && sleepSummary == nil {
+					sleepSummary = sleep
+				}
+				out[k] = compacted
+				count++
+				continue
+			}
+		}
+		if count >= 60 {
+			out["_truncated_fields"] = len(root) - count
+			break
+		}
+		out[k] = compactValue(v, 1)
+		count++
+	}
+	if sleepSummary != nil {
+		out["sleep"] = sleepSummary
+	}
 	out["day_key"] = dayKey
 	out["object_key"] = objectKey
 	return json.Marshal(out)
+}
+
+const maxHealthSeriesItems = 120
+
+func compactMapSkippingKey(m map[string]any, depth int, skipKey string) map[string]any {
+	out := make(map[string]any, min(len(m), 60))
+	count := 0
+	for k, val := range m {
+		if k == skipKey {
+			continue
+		}
+		if count >= 60 {
+			out["_truncated_fields"] = len(m) - count
+			break
+		}
+		out[k] = compactValue(val, depth)
+		count++
+	}
+	return out
+}
+
+func summarizeHealthSeries(rawSeries []any) ([]map[string]any, map[string]any) {
+	limit := min(len(rawSeries), maxHealthSeriesItems)
+	items := make([]map[string]any, 0, limit)
+	var primarySleep map[string]any
+	var primarySleepSamples int
+
+	for i := 0; i < limit; i++ {
+		sm := asMap(rawSeries[i])
+		if sm == nil {
+			continue
+		}
+		name := firstString(sm, "name", "label", "title", "display_name", "displayName")
+		identifier := firstString(sm, "identifier", "type", "hk_type", "hkType", "metric", "id", "key")
+		kind := firstString(sm, "kind", "data_type", "dataType")
+		unit := firstString(sm, "unit", "units")
+		agg := firstString(sm, "aggregation", "agg", "stat", "method")
+		samples := asSlice(sm["samples"])
+
+		entry := map[string]any{}
+		if name != "" {
+			entry["name"] = truncateRunes(name, 80)
+		}
+		if identifier != "" {
+			entry["identifier"] = truncateRunes(identifier, 120)
+		}
+		if kind != "" {
+			entry["kind"] = truncateRunes(kind, 32)
+		}
+		if unit != "" {
+			entry["unit"] = truncateRunes(unit, 32)
+		}
+		if agg != "" {
+			entry["aggregation"] = truncateRunes(agg, 32)
+		}
+
+		// Preserve scalar summary fields if the source already provided them, never raw samples.
+		for k, v := range sm {
+			switch k {
+			case "samples", "name", "label", "title", "display_name", "displayName",
+				"identifier", "type", "hk_type", "hkType", "metric", "id", "key",
+				"kind", "data_type", "dataType", "unit", "units",
+				"aggregation", "agg", "stat", "method":
+				continue
+			}
+			switch v.(type) {
+			case nil, bool, json.Number, float64, int, int64:
+				entry[k] = v
+			case string:
+				entry[k] = truncateRunes(v.(string), 120)
+			}
+		}
+
+		if isSleepSeries(name, identifier) {
+			sleep := summarizeSleepSamples(samples)
+			if len(samples) > 0 {
+				entry["sample_count"] = len(samples)
+			}
+			if sleep != nil {
+				if v, ok := sleep["start"]; ok {
+					entry["start"] = v
+				}
+				if v, ok := sleep["end"]; ok {
+					entry["end"] = v
+				}
+				if v, ok := sleep["total_minutes"]; ok {
+					entry["total_minutes"] = v
+				}
+				isExactHK := strings.EqualFold(identifier, "HKCategoryTypeIdentifierSleepAnalysis")
+				if primarySleep == nil || isExactHK || len(samples) > primarySleepSamples {
+					primarySleep = sleep
+					primarySleepSamples = len(samples)
+				}
+			}
+			if len(entry) > 0 {
+				items = append(items, entry)
+			}
+			continue
+		}
+
+		if len(samples) > 0 {
+			if stats := summarizeHealthSamples(samples, agg); len(stats) > 0 {
+				for sk, sv := range stats {
+					entry[sk] = sv
+				}
+			} else {
+				entry["count"] = len(samples)
+			}
+		}
+		if len(entry) > 0 {
+			items = append(items, entry)
+		}
+	}
+	return items, primarySleep
+}
+
+func isSleepSeries(name, identifier string) bool {
+	li := strings.ToLower(identifier)
+	ln := strings.ToLower(name)
+	return strings.Contains(li, "sleep") ||
+		strings.Contains(li, "睡眠") ||
+		strings.Contains(ln, "sleep") ||
+		strings.Contains(ln, "睡眠")
+}
+
+func summarizeSleepSamples(samples []any) map[string]any {
+	if len(samples) == 0 {
+		return nil
+	}
+	stages := make(map[string]float64)
+	var totalSleepMin float64
+
+	var (
+		hasSleepWindow bool
+		sleepStart     time.Time
+		sleepStartRaw  string
+		sleepEnd       time.Time
+		sleepEndRaw    string
+
+		hasAnyWindow bool
+		anyStart     time.Time
+		anyStartRaw  string
+		anyEnd       time.Time
+		anyEndRaw    string
+	)
+
+	for _, raw := range samples {
+		sm := asMap(raw)
+		if sm == nil {
+			continue
+		}
+		label := firstString(sm, "label", "stage", "category", "name")
+		valStr := asHealthValueString(sm["value"])
+		stageKey := label
+		if stageKey == "" {
+			stageKey = valStr
+		}
+		if stageKey == "" {
+			stageKey = "unknown"
+		}
+		stageKey = truncateRunes(stageKey, 40)
+
+		startRaw := firstString(sm, "start", "start_time", "startDate", "started_at", "from")
+		endRaw := firstString(sm, "end", "end_time", "endDate", "ended_at", "to")
+		st, stOK := parseHealthTime(startRaw)
+		et, etOK := parseHealthTime(endRaw)
+
+		durMin := 0.0
+		hasDur := false
+		if stOK && etOK && et.After(st) {
+			durMin = et.Sub(st).Minutes()
+			hasDur = true
+		} else if d, ok := extractSampleDurationMinutes(sm); ok {
+			durMin = d
+			hasDur = true
+		}
+
+		if hasDur {
+			stages[stageKey] += durMin
+		} else if _, exists := stages[stageKey]; !exists {
+			stages[stageKey] = 0
+		}
+
+		nonSleep := isNonSleepStage(label, valStr)
+		if hasDur && !nonSleep {
+			totalSleepMin += durMin
+		}
+
+		if startRaw != "" || endRaw != "" {
+			if !hasAnyWindow {
+				hasAnyWindow = true
+				anyStart, anyStartRaw = st, startRaw
+				anyEnd, anyEndRaw = et, endRaw
+			} else {
+				if startRaw != "" && ((stOK && (anyStart.IsZero() || st.Before(anyStart))) || (!stOK && anyStartRaw == "")) {
+					anyStart, anyStartRaw = st, startRaw
+				}
+				if endRaw != "" && ((etOK && (anyEnd.IsZero() || et.After(anyEnd))) || (!etOK && anyEndRaw == "")) {
+					anyEnd, anyEndRaw = et, endRaw
+				}
+			}
+			if !nonSleep {
+				if !hasSleepWindow {
+					hasSleepWindow = true
+					sleepStart, sleepStartRaw = st, startRaw
+					sleepEnd, sleepEndRaw = et, endRaw
+				} else {
+					if startRaw != "" && ((stOK && (sleepStart.IsZero() || st.Before(sleepStart))) || (!stOK && sleepStartRaw == "")) {
+						sleepStart, sleepStartRaw = st, startRaw
+					}
+					if endRaw != "" && ((etOK && (sleepEnd.IsZero() || et.After(sleepEnd))) || (!etOK && sleepEndRaw == "")) {
+						sleepEnd, sleepEndRaw = et, endRaw
+					}
+				}
+			}
+		}
+	}
+
+	if len(stages) == 0 && !hasAnyWindow {
+		return nil
+	}
+	roundedStages := make(map[string]float64, len(stages))
+	for k, v := range stages {
+		roundedStages[k] = round1(v)
+	}
+	out := map[string]any{
+		"total_minutes": round1(totalSleepMin),
+		"stages":        roundedStages,
+	}
+	if hasSleepWindow {
+		if sleepStartRaw != "" {
+			out["start"] = sleepStartRaw
+		}
+		if sleepEndRaw != "" {
+			out["end"] = sleepEndRaw
+		}
+	} else if hasAnyWindow {
+		if anyStartRaw != "" {
+			out["start"] = anyStartRaw
+		}
+		if anyEndRaw != "" {
+			out["end"] = anyEndRaw
+		}
+	}
+	return out
+}
+
+func isNonSleepStage(label, valStr string) bool {
+	l := strings.ToLower(strings.TrimSpace(label))
+	v := strings.ToLower(strings.TrimSpace(valStr))
+	for _, s := range []string{l, v} {
+		if s == "" {
+			continue
+		}
+		if strings.Contains(s, "清醒") || strings.Contains(s, "唤醒") ||
+			strings.Contains(s, "awake") ||
+			strings.Contains(s, "在床") || strings.Contains(s, "卧床") ||
+			strings.Contains(s, "inbed") || strings.Contains(s, "in_bed") || strings.Contains(s, "in bed") {
+			return true
+		}
+	}
+	// Apple HKCategoryValueSleepAnalysis numeric codes: 0 = inBed, 2 = awake.
+	if l == "" && (v == "0" || v == "2") {
+		return true
+	}
+	return false
+}
+
+func asHealthValueString(v any) string {
+	switch x := v.(type) {
+	case string:
+		return strings.TrimSpace(x)
+	case json.Number:
+		return x.String()
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	case int:
+		return strconv.Itoa(x)
+	case int64:
+		return strconv.FormatInt(x, 10)
+	default:
+		return ""
+	}
+}
+
+func parseHealthTime(raw string) (time.Time, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, false
+	}
+	layouts := []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02T15:04:05-0700",
+		"2006-01-02 15:04:05 -0700",
+		"2006-01-02 15:04:05 -0700 MST",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04:05",
+		"2006-01-02 15:04",
+	}
+	for _, layout := range layouts {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
+func extractSampleDurationMinutes(sm map[string]any) (float64, bool) {
+	for _, k := range []string{"duration_minutes", "duration_min", "minutes"} {
+		if f, ok := asFloat(sm[k]); ok && f >= 0 {
+			return f, true
+		}
+	}
+	for _, k := range []string{"duration_sec", "duration_seconds", "seconds", "duration"} {
+		if f, ok := asFloat(sm[k]); ok && f >= 0 {
+			return f / 60.0, true
+		}
+	}
+	return 0, false
+}
+
+func summarizeHealthSamples(samples []any, aggregation string) map[string]any {
+	if len(samples) == 0 {
+		return nil
+	}
+	var (
+		numCount int
+		sum      float64
+		minV     = math.Inf(1)
+		maxV     = math.Inf(-1)
+
+		hasLatest     bool
+		latestTime    time.Time
+		latestVal     float64
+		hasLastVal    bool
+		lastVal       float64
+		labelCounts   = map[string]int{}
+		distinctLimit = 10
+	)
+
+	for _, raw := range samples {
+		if f, ok := asFloat(raw); ok {
+			numCount++
+			sum += f
+			if f < minV {
+				minV = f
+			}
+			if f > maxV {
+				maxV = f
+			}
+			hasLastVal = true
+			lastVal = f
+			continue
+		}
+		sm := asMap(raw)
+		if sm == nil {
+			continue
+		}
+		valAny := firstAny(sm, "value", "qty", "quantity", "amount", "count", "val", "numericValue")
+		if f, ok := asFloat(valAny); ok {
+			numCount++
+			sum += f
+			if f < minV {
+				minV = f
+			}
+			if f > maxV {
+				maxV = f
+			}
+			hasLastVal = true
+			lastVal = f
+			tsRaw := firstString(sm, "end", "end_time", "endDate", "start", "start_time", "startDate", "time")
+			if ts, ok := parseHealthTime(tsRaw); ok {
+				if !hasLatest || !ts.Before(latestTime) {
+					hasLatest = true
+					latestTime = ts
+					latestVal = f
+				}
+			}
+			continue
+		}
+		lbl := firstString(sm, "label", "category", "name")
+		if lbl == "" {
+			lbl = asHealthValueString(valAny)
+		}
+		if lbl != "" {
+			lbl = truncateRunes(lbl, 40)
+			if _, exists := labelCounts[lbl]; exists || len(labelCounts) < distinctLimit {
+				labelCounts[lbl]++
+			}
+		}
+	}
+
+	if numCount == 0 {
+		out := map[string]any{"count": len(samples)}
+		if len(labelCounts) > 0 {
+			out["label_counts"] = labelCounts
+		}
+		return out
+	}
+
+	agg := strings.ToLower(strings.TrimSpace(aggregation))
+	switch agg {
+	case "avg", "average", "mean", "discreteaverage", "discrete_average":
+		return map[string]any{
+			"count": numCount,
+			"avg":   round2(sum / float64(numCount)),
+			"min":   round2(minV),
+			"max":   round2(maxV),
+		}
+	case "min", "minimum", "discretemin", "discrete_min":
+		return map[string]any{
+			"count": numCount,
+			"min":   round2(minV),
+		}
+	case "max", "maximum", "discretemax", "discrete_max":
+		return map[string]any{
+			"count": numCount,
+			"max":   round2(maxV),
+		}
+	case "latest", "last", "mostrecent", "most_recent":
+		val := lastVal
+		if hasLatest {
+			val = latestVal
+		} else if !hasLastVal {
+			val = sum / float64(numCount)
+		}
+		return map[string]any{
+			"count":  numCount,
+			"latest": round2(val),
+		}
+	case "sum", "cumulative", "total", "cumulativesum", "cumulative_sum":
+		return map[string]any{
+			"count": numCount,
+			"sum":   round2(sum),
+		}
+	default:
+		// Unclear aggregation semantics: report sum + count without guessing.
+		return map[string]any{
+			"count": numCount,
+			"sum":   round2(sum),
+		}
+	}
+}
+
+func asFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case json.Number:
+		f, err := n.Float64()
+		return f, err == nil && !math.IsNaN(f) && !math.IsInf(f, 0)
+	case float64:
+		return n, !math.IsNaN(n) && !math.IsInf(n, 0)
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case string:
+		s := strings.TrimSpace(n)
+		if s == "" {
+			return 0, false
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		return f, err == nil && !math.IsNaN(f) && !math.IsInf(f, 0)
+	default:
+		return 0, false
+	}
+}
+
+func round1(v float64) float64 {
+	return math.Round(v*10) / 10
+}
+
+func round2(v float64) float64 {
+	return math.Round(v*100) / 100
 }
 
 // ExtractFootprintSummary extracts compact place/distance summaries while dropping raw GPS point arrays.

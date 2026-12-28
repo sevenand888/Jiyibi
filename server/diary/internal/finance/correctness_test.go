@@ -27,6 +27,21 @@ func (f financeFixture) ListFinanceTxsInRange(context.Context, string, string) (
 func (f financeFixture) ListSpendingInRange(context.Context, string, string) ([]store.DailySpending, error) {
 	return f.daily, f.dailyErr
 }
+func (f financeFixture) ListEntriesInRange(context.Context, string, string) ([]store.DiaryEntry, error) {
+	return nil, nil
+}
+func (f financeFixture) ListDigestsInRange(context.Context, string, string) ([]store.DailyDigest, error) {
+	return nil, nil
+}
+func (f financeFixture) ListReports(context.Context, int64) ([]store.AnalysisReport, error) {
+	return nil, nil
+}
+func (f financeFixture) ListWorkCardsInRange(context.Context, string, string) ([]store.WorkSessionCard, error) {
+	return nil, nil
+}
+func (f financeFixture) ListXiaoerAssetsInRange(context.Context, string, string) ([]store.XiaoerDailyAsset, error) {
+	return nil, nil
+}
 func result(t *testing.T, s string) map[string]any {
 	t.Helper()
 	var out map[string]any

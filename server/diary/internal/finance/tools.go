@@ -89,6 +89,11 @@ type financeToolExecutor struct {
 type financeStore interface {
 	ListFinanceTxsInRange(context.Context, string, string) ([]store.FinanceTxRecord, error)
 	ListSpendingInRange(context.Context, string, string) ([]store.DailySpending, error)
+	ListEntriesInRange(context.Context, string, string) ([]store.DiaryEntry, error)
+	ListDigestsInRange(context.Context, string, string) ([]store.DailyDigest, error)
+	ListReports(context.Context, int64) ([]store.AnalysisReport, error)
+	ListWorkCardsInRange(context.Context, string, string) ([]store.WorkSessionCard, error)
+	ListXiaoerAssetsInRange(context.Context, string, string) ([]store.XiaoerDailyAsset, error)
 }
 
 func (e *financeToolExecutor) execute(ctx context.Context, name, rawArgs string) (string, bool) {
@@ -99,18 +104,25 @@ func (e *financeToolExecutor) execute(ctx context.Context, name, rawArgs string)
 		return e.summarizeSpending(ctx, rawArgs), false
 	case "get_budget_status":
 		return e.getBudgetStatus(), false
+	case "query_diary":
+		return e.queryDiary(ctx, rawArgs), false
+	case "query_analysis_reports":
+		return e.queryAnalysisReports(ctx, rawArgs), false
+	case "query_work_cards":
+		return e.queryWorkCards(ctx, rawArgs), false
+	case "query_health_footprint":
+		return e.queryHealthFootprint(ctx, rawArgs), false
 	case "list_oss", "read_oss", "search_oss", "extract_json":
 		if e.viewer == nil {
 			return `{"error":"OSS viewer not configured"}`, false
 		}
-		// Never allow reading diary-named objects even if they appeared in OSS.
-		lowerArgs := strings.ToLower(rawArgs)
-		if strings.Contains(lowerArgs, "diary_entries") || strings.Contains(lowerArgs, "daily_digest") {
-			return `{"error":"diary files are blocked in finance agent"}`, false
+		if reason := blockedOSSRequestReason(name, rawArgs); reason != "" {
+			b, _ := json.Marshal(map[string]any{"status": "unavailable", "error": reason})
+			return string(b), false
 		}
 		return e.viewer.Execute(ctx, name, rawArgs)
 	default:
-		// Strictly deny get_diary_data or any unknown tool.
+		// Strictly deny get_diary_data (bundles unattributed Xiaoer summaries/conversations) or any unknown tool.
 		b, _ := json.Marshal(map[string]any{"error": fmt.Sprintf("tool %q is not available in finance agent", name)})
 		return string(b), false
 	}

@@ -1,8 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Finance Agent Client (Server LLM + finance-only tools + shared 20MB OSS breaker)
-// Strictly NEVER reads diary_entries or daily_digests.
+// MARK: - Ask Client (「问一问」: Server LLM + read-only cross-domain tools + shared 20MB OSS breaker)
 
 struct FinanceAgentTxPayload: Codable, Sendable {
     var id: String
@@ -278,9 +277,9 @@ struct FinanceAgentView: View {
     @Namespace private var agentComposerNS
 
     private let suggestions = [
-        "本周期餐饮·午餐和晚餐各花了多少？",
-        "最近 7 天每天支出多少？",
-        "按二级分类看看本周期 Top 5",
+        "这周花了多少，餐饮·午餐占比多少？",
+        "最近睡得怎么样，每天睡眠多久？",
+        "昨天日记写了啥，上班在忙什么？",
         "当前预算还剩多少，超支了吗？"
     ]
 
@@ -314,7 +313,7 @@ struct FinanceAgentView: View {
                             if isLoading {
                                 HStack(spacing: 8) {
                                     ProgressView()
-                                    Text("正在查询账目并分析…")
+                                    Text("正在查询并分析…")
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
@@ -398,7 +397,7 @@ struct FinanceAgentView: View {
 
                             ZStack {
                                 if !voice.isUIActive {
-                                    TextField("输入问题或按住说话", text: $input, axis: .vertical)
+                                    TextField("问账单、日记、睡眠或工作", text: $input, axis: .vertical)
                                         .lineLimit(1...5)
                                         .font(.body)
                                         .focused($inputFocused)
@@ -453,7 +452,7 @@ struct FinanceAgentView: View {
                                     )
                                     .appGlassID("agent_send", in: agentComposerNS)
                                     .disabled(!canSend)
-                                    .accessibilityLabel("发送问账")
+                                    .accessibilityLabel("发送问题")
                                 }
                             }
                         }
@@ -472,7 +471,7 @@ struct FinanceAgentView: View {
             }
             .background { AppGlassTheme.canvasBackground }
             .background(KeyboardDismissOnTap())
-            .navigationTitle("财务问账")
+            .navigationTitle("问一问")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if showCloseButton {
@@ -500,7 +499,7 @@ struct FinanceAgentView: View {
                             dismissKeyboard()
                         }
                         guard modeStore.mode.allowsManualPureAI else {
-                            saverPromptFeature = "财务 agent 问账"
+                            saverPromptFeature = "问一问"
                             return false
                         }
                         return true
@@ -604,7 +603,7 @@ struct FinanceAgentView: View {
             Image(systemName: "key.fill")
                 .font(.caption)
                 .foregroundStyle(.orange)
-            Text("未配置日记/问账服务器令牌")
+            Text("未配置日记/问一问服务器令牌")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -626,9 +625,9 @@ struct FinanceAgentView: View {
                 Image(systemName: "chart.bar.doc.horizontal")
                     .font(.system(size: 36))
                     .foregroundStyle(Color.accentColor.opacity(0.85))
-                Text("只查财务，不读日记")
+                Text("账单、日记、睡眠、工作都能问")
                     .font(.headline)
-                Text("基于你的账目明细、预算与只读工具回答问账问题")
+                Text("只读查询，不会修改或删除你的任何数据")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -710,7 +709,7 @@ struct FinanceAgentView: View {
         dismissKeyboard()
 
         guard modeStore.mode.allowsManualPureAI else {
-            saverPromptFeature = "财务 agent 问账"
+            saverPromptFeature = "问一问"
             return
         }
         let token = Keychain.get(DiarySyncClient.tokenKeychainKey).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -735,7 +734,7 @@ struct FinanceAgentView: View {
             isLoading = false
             messages.append(FinanceChatItem(
                 fromUser: false,
-                text: "本机账本文件当前不可读，已停止发送问账快照，避免误报为空账。请先恢复账本后重试。",
+                text: "本机账本文件当前不可读，已停止发送账本快照，避免误报为空账。请先恢复账本后重试。",
                 isError: true
             ))
             return
@@ -767,7 +766,7 @@ struct FinanceAgentView: View {
                     if resp.ok, let ans = resp.answer, !ans.isEmpty {
                         var metaParts: [String] = []
                         if let calls = resp.toolCalls, calls > 0 {
-                            metaParts.append("调用 \(calls) 次财务工具")
+                            metaParts.append("调用 \(calls) 次只读工具")
                         }
                         if let m = resp.model, !m.isEmpty {
                             metaParts.append(m)
@@ -783,7 +782,7 @@ struct FinanceAgentView: View {
                     } else {
                         messages.append(FinanceChatItem(
                             fromUser: false,
-                            text: resp.error ?? "财务问账暂不可用",
+                            text: resp.error ?? "问一问暂不可用",
                             isError: true
                         ))
                     }
