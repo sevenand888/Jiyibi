@@ -113,14 +113,12 @@ enum AIProvider: String, CaseIterable, Identifiable, Sendable {
 enum CustomASRProtocol: String, CaseIterable, Identifiable, Sendable {
     case multipart
     case chatCompletions = "chat_completions"
-    case qwenChatCompletions = "qwen_chat_completions"
 
     var id: String { rawValue }
     var title: String {
         switch self {
         case .multipart: "官方转写接口"
         case .chatCompletions: "聊天模型转写"
-        case .qwenChatCompletions: "千问 omni 专用"
         }
     }
 
@@ -128,7 +126,6 @@ enum CustomASRProtocol: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .multipart: "推荐，DeepSeek/千问官方 ASR 或 Whisper 兼容接口"
         case .chatCompletions: "Gemini 等支持听音频的多模态聊天模型选这个"
-        case .qwenChatCompletions: "走中转站的千问 omni 模型选这个"
         }
     }
 
@@ -136,7 +133,6 @@ enum CustomASRProtocol: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .multipart: "标准转写（multipart /audio/transcriptions）"
         case .chatCompletions: "聊天接口转写（Base64 + format /chat/completions）"
-        case .qwenChatCompletions: "千问聊天转写（Data URI /chat/completions）"
         }
     }
 
@@ -144,9 +140,6 @@ enum CustomASRProtocol: String, CaseIterable, Identifiable, Sendable {
     static func recommended(forModel model: String) -> (protocolKind: CustomASRProtocol, keyword: String)? {
         let lower = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !lower.isEmpty else { return nil }
-        if lower.contains("omni") {
-            return (.qwenChatCompletions, "omni")
-        }
         if lower.contains("gemini") {
             return (.chatCompletions, "gemini")
         }
@@ -472,6 +465,7 @@ enum AIParser {
         }
 
         migrateASRDefaultIfNeeded(defaults: defaults)
+        migrateCustomASRProtocolIfNeeded(defaults: defaults)
         migrateCustomProfilesIfNeeded(defaults: defaults)
     }
 
@@ -799,8 +793,21 @@ enum AIParser {
 
     // MARK: - Custom ASR Configuration (Independent from Custom Chat Profiles)
 
+    static let legacyQwenChatCompletionsProtocolRawValue = "qwen_chat_completions"
+
+    /// Migrates removed `qwen_chat_completions` ("千问 omni 专用") selections to `chat_completions`.
+    @discardableResult
+    static func migrateCustomASRProtocolIfNeeded(defaults: UserDefaults = .standard) -> CustomASRProtocol {
+        let raw = defaults.string(forKey: customASRProtocolDefaultsKey) ?? ""
+        if raw == legacyQwenChatCompletionsProtocolRawValue {
+            defaults.set(CustomASRProtocol.chatCompletions.rawValue, forKey: customASRProtocolDefaultsKey)
+            return .chatCompletions
+        }
+        return CustomASRProtocol(rawValue: raw) ?? .multipart
+    }
+
     static func customASRProtocol(defaults: UserDefaults = .standard) -> CustomASRProtocol {
-        CustomASRProtocol(rawValue: defaults.string(forKey: customASRProtocolDefaultsKey) ?? "") ?? .multipart
+        migrateCustomASRProtocolIfNeeded(defaults: defaults)
     }
 
     static func setCustomASRProtocol(_ value: CustomASRProtocol, defaults: UserDefaults = .standard) {

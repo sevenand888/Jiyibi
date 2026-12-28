@@ -314,7 +314,70 @@ extension DiaryStore {
         showFeedback(reason, tone: .info)
     }
 
-    // MARK: - Confirmed Entry Edit & Delete
+    // MARK: - Confirmed Entry Backdate Create, Edit & Delete
+
+    func createBackdatedEntry(
+        dayKey: String,
+        text: String,
+        mood: [String],
+        topics: [String],
+        people: [String],
+        photos: [DiaryPhoto] = []
+    ) {
+        let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let savedPhotos: [DiaryPhoto] = photos.map { p in
+            var copy = p
+            if !copy.hasRemoteURL {
+                copy.uploadState = ossConfig.isConfigured ? .pending : .localOnly
+            }
+            return copy
+        }
+        guard !cleaned.isEmpty || !savedPhotos.isEmpty else {
+            showFeedback("正文和照片不能同时为空", tone: .warning)
+            return
+        }
+        let now = Date()
+        let entryDate = DiaryCalendar.shiftDate(now, toDayKey: dayKey)
+            ?? DiaryCalendar.date(fromDayKey: dayKey)
+            ?? now
+        let entry = DiaryEntry(
+            id: UUID(),
+            dayKey: dayKey,
+            createdAt: entryDate,
+            updatedAt: now,
+            text: cleaned,
+            rawText: "",
+            source: .text,
+            mood: DiaryDraftGuard.cleanTags(mood),
+            topics: DiaryDraftGuard.cleanTags(topics),
+            people: DiaryDraftGuard.cleanTags(people),
+            linkedTxIds: [],
+            photos: savedPhotos,
+            revision: 1,
+            deletedAt: nil,
+            syncState: .dirty,
+            serverSeq: 0
+        )
+
+        Task {
+            do {
+                try await db.upsertEntry(entry)
+                await reloadFromDB()
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                showFeedback("已补记 \(dayKey) 的日记", tone: .success)
+                if hasConfiguredToken {
+                    await syncNow(silent: true)
+                }
+                if ossConfig.isConfigured && savedPhotos.contains(where: { $0.needsOSSUpload }) {
+                    await processPhotoUploadQueue(manual: false)
+                }
+                scheduleAfterFragmentChange(dayKey: dayKey)
+            } catch {
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                showFeedback(error.localizedDescription, tone: .error)
+            }
+        }
+    }
 
     func updateEntry(
         _ entry: DiaryEntry,
@@ -323,7 +386,8 @@ extension DiaryStore {
         topics: [String],
         people: [String],
         photos: [DiaryPhoto]? = nil,
-        removedLocalFileNames: [String] = []
+        removedLocalFileNames: [String] = [],
+        newDayKey: String? = nil
     ) {
         let cleaned = newText.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalPhotos = (photos ?? entry.photos).map { p -> DiaryPhoto in
@@ -337,7 +401,22 @@ extension DiaryStore {
             showFeedback("正文和照片不能同时为空", tone: .warning)
             return
         }
+        let oldDayKey = entry.dayKey
+        let targetDayKey: String = {
+            guard let candidate = newDayKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !candidate.isEmpty,
+                  DiaryCalendar.date(fromDayKey: candidate) != nil else {
+                return oldDayKey
+            }
+            return candidate
+        }()
         var updated = entry
+        if targetDayKey != oldDayKey {
+            updated.dayKey = targetDayKey
+            if let shifted = DiaryCalendar.shiftDate(entry.createdAt, toDayKey: targetDayKey) {
+                updated.createdAt = shifted
+            }
+        }
         updated.text = cleaned
         updated.mood = DiaryDraftGuard.cleanTags(mood)
         updated.topics = DiaryDraftGuard.cleanTags(topics)
@@ -354,12 +433,15 @@ extension DiaryStore {
                 for fileName in removedLocalFileNames { await deleteCommittedLocalPhotoIfUnreferenced(fileName) }
                 await reloadFromDB()
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                showFeedback("已更新日记", tone: .success)
+                showFeedback(targetDayKey != oldDayKey ? "已更新并移动到 \(targetDayKey)" : "已更新日记", tone: .success)
                 if hasConfiguredToken {
                     await syncNow(silent: true)
                 }
                 if ossConfig.isConfigured && finalPhotos.contains(where: { $0.needsOSSUpload }) {
                     await processPhotoUploadQueue(manual: false)
+                }
+                if targetDayKey != oldDayKey {
+                    scheduleAfterFragmentChange(dayKey: oldDayKey)
                 }
                 scheduleAfterFragmentChange(dayKey: finalEntry.dayKey)
             } catch {

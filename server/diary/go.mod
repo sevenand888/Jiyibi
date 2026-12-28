@@ -1,6 +1,6 @@
 module jiyibi-diary
 
-go 1.27
+go 1.27.5
 
 require (
 	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.6.2

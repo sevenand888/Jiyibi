@@ -11,6 +11,7 @@ struct DiaryBookView: View {
     @State private var displayedMonthOffset = 0
     @State private var selectedDayKey: String?
     @State private var editingEntry: DiaryEntry?
+    @State private var backdateRequest: DiaryBackdateRequest?
     @State private var entryToDelete: DiaryEntry?
     @State private var editingDigestRequest: DiaryDigestEditRequest?
     @State private var photoViewerRequest: DiaryPhotoViewerRequest?
@@ -166,13 +167,20 @@ struct DiaryBookView: View {
                         }
                     }
 
-                    if selectedDayKey != nil {
-                        HStack {
-                            Text("已筛选 \(selectedDayKey ?? "")")
+                    if let selectedDayKey {
+                        HStack(spacing: 10) {
+                            Text("已筛选 \(selectedDayKey)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Button("显示本月全部") { selectedDayKey = nil }
+                            Button {
+                                backdateRequest = DiaryBackdateRequest(dayKey: selectedDayKey)
+                            } label: {
+                                Label("补记这一天", systemImage: "plus.circle")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.borderless)
+                            Button("显示本月全部") { self.selectedDayKey = nil }
                                 .font(.caption.weight(.semibold))
                                 .buttonStyle(.borderless)
                         }
@@ -187,12 +195,29 @@ struct DiaryBookView: View {
 
                 // Day list (one page per day: upper 原稿 fragments, lower AI 整理)
                 if dayGroups.isEmpty {
-                    ContentUnavailableView(
-                        selectedDayKey == nil ? "这个月还没有日记" : "这一天没有日记",
-                        systemImage: "book.closed",
-                        description: Text("切到「记录」用语音或文字记下今天吧")
-                    )
-                    .padding(.vertical, 24)
+                    VStack(spacing: 12) {
+                        ContentUnavailableView(
+                            selectedDayKey == nil ? "这个月还没有日记" : "这一天没有日记",
+                            systemImage: "book.closed",
+                            description: Text(
+                                selectedDayKey == nil
+                                    ? "切到「记录」用语音或文字记下今天，或在日历上点选某天补记"
+                                    : "可以直接补记 \(selectedDayKey ?? "") 的日记或照片"
+                            )
+                        )
+                        Button {
+                            let targetDay = selectedDayKey ?? todayKey
+                            backdateRequest = DiaryBackdateRequest(dayKey: targetDay)
+                        } label: {
+                            Label(
+                                selectedDayKey == nil ? "补记日记" : "补记这一天",
+                                systemImage: "square.and.pencil"
+                            )
+                            .font(.subheadline.weight(.semibold))
+                        }
+                        .appGlassProminentButton(tint: AppGlassTheme.centerAccent)
+                    }
+                    .padding(.vertical, 20)
                 } else {
                     ForEach(dayGroups, id: \.dayKey) { group in
                         DiaryDayPageView(
@@ -212,6 +237,9 @@ struct DiaryBookView: View {
                                     initialText: diaryStore.digest(for: targetDay)?.text ?? "",
                                     fragmentsCount: group.items.count
                                 )
+                            },
+                            onAddFragment: { targetDay in
+                                backdateRequest = DiaryBackdateRequest(dayKey: targetDay)
                             }
                         )
                     }
@@ -224,6 +252,9 @@ struct DiaryBookView: View {
         .scrollDismissesKeyboard(.interactively)
         .sheet(item: $editingEntry) { entry in
             DiaryEntryEditSheet(entry: entry)
+        }
+        .sheet(item: $backdateRequest) { req in
+            DiaryBackdateCreateSheet(initialDayKey: req.dayKey)
         }
         .sheet(item: $editingDigestRequest) { req in
             DiaryDigestEditSheet(request: req)

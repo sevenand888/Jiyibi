@@ -365,18 +365,44 @@ struct Build20AITests {
         #expect(emptyLines.expected == "正确答案：正在测试语音转文字的音频，作者微信hs888p")
         #expect(emptyLines.actual == "转写结果：（空文本）")
 
-        // Minor variance on WeChat ID (e.g. a device hearing "hs888p" as "vxhs888g")
-        // MUST still pass keyword verification while surfacing both lines for human comparison.
+        // Minor variance on WeChat ID (e.g. a device hearing "hs888p" as "hs888g" or "vxhs888g")
+        // MUST still pass verification while surfacing both lines for human comparison.
         let varianceText = "正在测试语音转文字的音频，作者微信vxhs888g"
         let varianceRes = DiaryAI.evaluateASRTestTranscript(varianceText, modelLabel: "qwen3-omni-flash", elapsedMs: 615)
         #expect(varianceRes.success == true)
         #expect(varianceRes.transcript == varianceText)
         #expect(varianceRes.elapsedMs == 615)
         #expect(varianceRes.message.contains("615 ms"))
+        let hs888gRes = DiaryAI.evaluateASRTestTranscript("正在测试语音转文字的音频，作者微信hs888g", modelLabel: "qwen3.8-omni-flash", elapsedMs: 5000)
+        #expect(hs888gRes.success == true)
         let varianceLines = DiaryAI.asrTestComparisonLines(transcript: varianceText)
         #expect(DiaryAI.asrTestExpectedPhrase == "正在测试语音转文字的音频，作者微信hs888p")
         #expect(varianceLines.expected == "正确答案：正在测试语音转文字的音频，作者微信hs888p")
         #expect(varianceLines.actual == "转写结果：正在测试语音转文字的音频，作者微信vxhs888g")
+
+        // Real-device chat-style refusal reply (audio swallowed by relay) MUST fail even if keywords appear.
+        let refusalSamples = [
+            "没看到音频文件…hs888t",
+            "我没有看到音频文件，无法帮您完成测试语音转文字。",
+            "抱歉，我听不到音频内容，请上传有效的音频文件。",
+            "Unable to process audio input for this test.",
+        ]
+        for sample in refusalSamples {
+            let res = DiaryAI.evaluateASRTestTranscript(sample, modelLabel: "qwen3.8-omni-flash", elapsedMs: 10600)
+            #expect(res.success == false)
+            #expect(res.message.contains(DiaryAI.asrTestSuspiciousReplyMessage))
+            #expect(res.transcript == sample)
+            #expect(res.elapsedMs == 10600)
+        }
+
+        // Reply significantly longer than expected phrase (> 2x) MUST fail even when keywords appear.
+        let longReply = "好的，我已经收到您的请求。关于正在测试语音转文字的音频，这里为您整理了详细说明，如需进一步帮助请随时告诉我。"
+        #expect(longReply.count > DiaryAI.asrTestExpectedPhrase.count * 2)
+        let longRes = DiaryAI.evaluateASRTestTranscript(longReply, modelLabel: "qwen3.8-omni-flash", elapsedMs: 8200)
+        #expect(longRes.success == false)
+        #expect(longRes.message.contains(DiaryAI.asrTestSuspiciousReplyMessage))
+        #expect(longRes.message.contains("过长"))
+        #expect(longRes.transcript == longReply)
 
         // Qwen HTTP 200 non-empty transcript without expected keywords -> failure warning
         let qwenNoKeyword = await DiaryAI.testASRConnection(

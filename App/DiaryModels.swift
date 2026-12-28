@@ -614,6 +614,27 @@ enum DiaryCalendar {
         return cal.date(from: DateComponents(year: y, month: m, day: d, hour: 12))
     }
 
+    /// Shifts `original`'s calendar date in Asia/Shanghai to `dayKey` while preserving its time of day.
+    static func shiftDate(_ original: Date, toDayKey dayKey: String) -> Date? {
+        let parts = dayKey.split(separator: "-")
+        guard parts.count == 3,
+              let y = Int(parts[0]),
+              let m = Int(parts[1]),
+              let d = Int(parts[2]) else { return nil }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = shanghaiTimeZone
+        let t = cal.dateComponents([.hour, .minute, .second, .nanosecond], from: original)
+        return cal.date(from: DateComponents(
+            year: y,
+            month: m,
+            day: d,
+            hour: t.hour ?? 12,
+            minute: t.minute ?? 0,
+            second: t.second ?? 0,
+            nanosecond: t.nanosecond ?? 0
+        ))
+    }
+
     static func previousDayKey(before dayKey: String) -> String? {
         guard let d = date(fromDayKey: dayKey) else { return nil }
         var cal = Calendar(identifier: .gregorian)

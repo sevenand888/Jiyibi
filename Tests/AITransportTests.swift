@@ -196,6 +196,11 @@ struct DirectASRTests {
         #expect(AIParser.customASRProtocol(defaults: defaults) == .multipart)
         defaults.set("unknown", forKey: AIParser.customASRProtocolDefaultsKey)
         #expect(AIParser.customASRProtocol(defaults: defaults) == .multipart)
+        defaults.set(AIParser.legacyQwenChatCompletionsProtocolRawValue, forKey: AIParser.customASRProtocolDefaultsKey)
+        #expect(AIParser.customASRProtocol(defaults: defaults) == .chatCompletions)
+        #expect(defaults.string(forKey: AIParser.customASRProtocolDefaultsKey) == CustomASRProtocol.chatCompletions.rawValue)
+        AIParser.setCustomASRProtocol(.multipart, defaults: defaults)
+        #expect(AIParser.customASRProtocol(defaults: defaults) == .multipart)
         AIParser.setCustomASRProtocol(.chatCompletions, defaults: defaults)
         #expect(AIParser.customASRProtocol(defaults: defaults) == .chatCompletions)
         #expect(ASRProvider.allCases == [.followAI, .deepseek, .qwen, .custom])
@@ -245,24 +250,16 @@ struct DirectASRTests {
         #expect(result.fallbackReason == nil)
     }
 
-    @Test func customQwenProtocolKeepsDataURIAndVendorOptions() async throws {
-        let result = await DiaryAI.testASRConnection(
-            provider: .custom, baseURLOverride: "https://audio.example.invalid/v1", modelOverride: "qwen-asr",
-            apiKeyOverride: "synthetic-key", customASRProtocol: .qwenChatCompletions,
-            httpHandler: { request in
-                let body = try #require(request.httpBody)
-                let object = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-                #expect((object["asr_options"] as? [String: Any])?["enable_itn"] as? Bool == true)
-                let messages = try #require(object["messages"] as? [[String: Any]])
-                let content = try #require(messages.first?["content"] as? [[String: Any]])
-                let audio = try #require(content.first?["input_audio"] as? [String: Any])
-                #expect((audio["data"] as? String)?.hasPrefix("data:audio/wav;base64,") == true)
-                #expect(audio["format"] == nil)
-                return (Data(#"{"choices":[{"message":{"content":"正在测试语音转文字的音频"}}]}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-            }
-        )
-        #expect(result.success)
-        #expect(result.transcript == "正在测试语音转文字的音频")
+    @Test func legacyQwenOmniProtocolMigratesToChatCompletions() throws {
+        let name = "DirectASRTests-migration-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("qwen_chat_completions", forKey: AIParser.customASRProtocolDefaultsKey)
+        let migrated = AIParser.migrateCustomASRProtocolIfNeeded(defaults: defaults)
+        #expect(migrated == .chatCompletions)
+        #expect(defaults.string(forKey: AIParser.customASRProtocolDefaultsKey) == CustomASRProtocol.chatCompletions.rawValue)
+        #expect(AIParser.customASRProtocol(defaults: defaults) == .chatCompletions)
+        #expect(CustomASRProtocol.allCases == [.multipart, .chatCompletions])
     }
 
     @Test(arguments: [401, 429, 500, 400])
@@ -319,12 +316,13 @@ struct DirectASRTests {
         #expect(matched.success)
         #expect(matched.transcript == "正在测试语音转文字")
 
-        #expect(CustomASRProtocol.recommended(forModel: "qwen3-omni-flash")?.protocolKind == .qwenChatCompletions)
+        #expect(CustomASRProtocol.recommended(forModel: "qwen3.8-omni-flash") == nil)
+        #expect(CustomASRProtocol.recommended(forModel: "qwen3-omni-flash") == nil)
         #expect(CustomASRProtocol.recommended(forModel: "Gemini-2.5-Flash")?.protocolKind == .chatCompletions)
         #expect(CustomASRProtocol.recommended(forModel: "whisper-1") == nil)
+        #expect(CustomASRProtocol.allCases == [.multipart, .chatCompletions])
         #expect(CustomASRProtocol.multipart.title == "官方转写接口")
         #expect(CustomASRProtocol.chatCompletions.title == "聊天模型转写")
-        #expect(CustomASRProtocol.qwenChatCompletions.title == "千问 omni 专用")
     }
 }
 
@@ -451,6 +449,27 @@ struct CustomASRValidationTests {
             }
         )
         #expect(!response.success)
+        let completed = gate.completeTest(ticket, success: response.success)
+        #expect(completed)
+        #expect(!gate.canSave)
+        #expect(!gate.canEnableSaved)
+    }
+
+    @Test func chattyRefusalReplyPreventsSavingAndEnabling() async {
+        var gate = CustomASRValidationGate()
+        gate.edit(configuration)
+        let ticket = gate.beginTest()
+        let response = await DiaryAI.testASRConnection(
+            provider: .custom, baseURLOverride: configuration.baseURL, modelOverride: "qwen3.8-omni-flash",
+            apiKeyOverride: configuration.apiKey, customASRProtocol: configuration.protocolKind,
+            httpHandler: { request in
+                let payload = #"{"choices":[{"message":{"content":"没看到音频文件，我无法处理语音转文字测试，请重新上传。hs888t"}}]}"#
+                return (Data(payload.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+        )
+        #expect(!response.success)
+        #expect(response.message.contains("协议选错"))
+        #expect(response.message.contains("不支持音频"))
         let completed = gate.completeTest(ticket, success: response.success)
         #expect(completed)
         #expect(!gate.canSave)

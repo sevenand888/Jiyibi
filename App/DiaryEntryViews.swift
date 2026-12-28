@@ -700,6 +700,7 @@ struct DiaryEntryEditSheet: View {
     @State private var photoPasteNotice: String?
     @State private var viewerRequest: DiaryPhotoViewerRequest?
     @State private var showRaw = false
+    @State private var selectedDate: Date
     private enum EditField: Hashable { case body, mood, topics, people }
     @FocusState private var focusedField: EditField?
 
@@ -710,6 +711,11 @@ struct DiaryEntryEditSheet: View {
         _topicsText = State(initialValue: entry.topics.joined(separator: "、"))
         _peopleText = State(initialValue: entry.people.joined(separator: "、"))
         _photos = State(initialValue: entry.photos)
+        _selectedDate = State(initialValue: DiaryCalendar.date(fromDayKey: entry.dayKey) ?? entry.createdAt)
+    }
+
+    private var selectedDayKey: String {
+        DiaryCalendar.calendarDayKey(for: selectedDate)
     }
 
     private var canSave: Bool {
@@ -822,9 +828,21 @@ struct DiaryEntryEditSheet: View {
                     }
                 }
                 Section {
-                    LabeledContent("逻辑日", value: entry.dayKey)
+                    DatePicker(
+                        "日期",
+                        selection: $selectedDate,
+                        in: ...Date(),
+                        displayedComponents: .date
+                    )
+                    .environment(\.locale, Locale(identifier: "zh_CN"))
+                    .environment(\.timeZone, DiaryCalendar.shanghaiTimeZone)
                     LabeledContent("记录时间", value: diaryDateTimeText(entry.createdAt))
                     LabeledContent("版本", value: "r\(entry.revision)")
+                } footer: {
+                    if selectedDayKey != entry.dayKey {
+                        Text("保存后将从 \(entry.dayKey) 移动到 \(selectedDayKey)")
+                            .foregroundStyle(Color.accentColor)
+                    }
                 }
             }
             .appGlassListCanvas()
@@ -897,7 +915,275 @@ struct DiaryEntryEditSheet: View {
                             topics: splitTags(topicsText),
                             people: splitTags(peopleText),
                             photos: photos,
-                            removedLocalFileNames: removedFileNames
+                            removedLocalFileNames: removedFileNames,
+                            newDayKey: selectedDayKey
+                        )
+                        dismiss()
+                    }
+                    .disabled(!canSave || isAddingPhotos)
+                }
+            }
+        }
+    }
+
+    private func appendPhotoData(_ dataItems: [Data], pasteNotice: String?) {
+        guard !dataItems.isEmpty else {
+            isAddingPhotos = false
+            photoPasteNotice = pasteNotice
+            return
+        }
+        isAddingPhotos = true
+        photoPasteNotice = pasteNotice
+        let initialState: DiaryPhotoUploadState = diaryStore.ossConfig.isConfigured ? .pending : .localOnly
+        Task {
+            var added: [DiaryPhoto] = []
+            var failCount = 0
+            for data in dataItems {
+                if let photo = try? await DiaryPhotoStore.saveCompressed(data: data, initialState: initialState) {
+                    added.append(photo)
+                } else {
+                    failCount += 1
+                }
+            }
+            let finalAdded = added
+            let finalFailCount = failCount
+            await MainActor.run {
+                isAddingPhotos = false
+                if !finalAdded.isEmpty {
+                    photos.append(contentsOf: finalAdded)
+                    addedTempFileNames.append(contentsOf: finalAdded.map(\.localFileName))
+                }
+                if let pasteNotice, !pasteNotice.isEmpty {
+                    photoPasteNotice = finalFailCount > 0 ? "\(pasteNotice)（另 \(finalFailCount) 张读取或压缩失败）" : pasteNotice
+                } else if finalFailCount > 0 {
+                    photoPasteNotice = "有 \(finalFailCount) 张照片读取或压缩失败"
+                } else {
+                    photoPasteNotice = nil
+                }
+            }
+        }
+    }
+
+    private func splitTags(_ s: String) -> [String] {
+        s.components(separatedBy: CharacterSet(charactersIn: "、,， "))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+}
+
+// MARK: - Backdated Diary Creation Sheet
+
+struct DiaryBackdateRequest: Identifiable, Equatable {
+    let dayKey: String
+    var id: String { dayKey }
+}
+
+struct DiaryBackdateCreateSheet: View {
+    @EnvironmentObject var diaryStore: DiaryStore
+    @Environment(\.dismiss) var dismiss
+
+    @State private var selectedDate: Date
+    @State private var text = ""
+    @State private var moodText = ""
+    @State private var topicsText = ""
+    @State private var peopleText = ""
+    @State private var photos: [DiaryPhoto] = []
+    @State private var addedTempFileNames: [String] = []
+    @StateObject private var clipboardMonitor = ClipboardImageMonitor()
+    @State private var showPhotoPicker = false
+    @State private var selectedPhotoItems: [PhotosPickerItem] = []
+    @State private var isAddingPhotos = false
+    @State private var photoPasteNotice: String?
+    @State private var viewerRequest: DiaryPhotoViewerRequest?
+
+    private enum Field: Hashable { case body, mood, topics, people }
+    @FocusState private var focusedField: Field?
+
+    init(initialDayKey: String) {
+        _selectedDate = State(initialValue: DiaryCalendar.date(fromDayKey: initialDayKey) ?? Date())
+    }
+
+    private var targetDayKey: String {
+        DiaryCalendar.calendarDayKey(for: selectedDate)
+    }
+
+    private var canSave: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !photos.isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                Form {
+                    Section {
+                        DatePicker(
+                            "日期",
+                            selection: $selectedDate,
+                            in: ...Date(),
+                            displayedComponents: .date
+                        )
+                        .environment(\.locale, Locale(identifier: "zh_CN"))
+                        .environment(\.timeZone, DiaryCalendar.shanghaiTimeZone)
+                    } footer: {
+                        Text("将归档到 \(targetDayKey)，保存后可继续在日记本中编辑或生成当天整理稿。")
+                    }
+                    Section(photos.isEmpty ? "日记正文" : "日记正文（有照片时可留空）") {
+                        TextEditor(text: $text)
+                            .frame(minHeight: 140)
+                            .focused($focusedField, equals: .body)
+                            .id(Field.body)
+                    }
+                    Section {
+                        if !photos.isEmpty {
+                            DiaryPhotoGridView(
+                                photos: photos,
+                                showUploadBadge: true,
+                                onTapPhoto: { idx in
+                                    viewerRequest = DiaryPhotoViewerRequest(photos: photos, initialIndex: idx)
+                                },
+                                onRemovePhoto: { photo in
+                                    photos.removeAll { $0.id == photo.id }
+                                    if !photo.localFileName.isEmpty {
+                                        addedTempFileNames.removeAll { $0 == photo.localFileName }
+                                        DiaryPhotoStore.deleteLocalFile(fileName: photo.localFileName)
+                                    }
+                                }
+                            )
+                            .padding(.vertical, 4)
+                        }
+                        Button {
+                            dismissDiaryKeyboard()
+                            showPhotoPicker = true
+                        } label: {
+                            HStack {
+                                Label("从相册添加照片", systemImage: "photo.badge.plus")
+                                if isAddingPhotos {
+                                    Spacer()
+                                    ProgressView().scaleEffect(0.8)
+                                }
+                            }
+                        }
+                        .disabled(isAddingPhotos)
+                        if clipboardMonitor.hasImage {
+                            HStack(spacing: 8) {
+                                Label("剪贴板有图片", systemImage: "photo.on.rectangle")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                PasteButton(supportedContentTypes: [.image]) { providers in
+                                    dismissDiaryKeyboard()
+                                    Task {
+                                        let batch = await ImagePasteSupport.loadImageData(
+                                            from: providers,
+                                            maxCount: ImagePasteLimits.diaryBatchMaxImages,
+                                            limitLabel: "日记"
+                                        )
+                                        await MainActor.run {
+                                            if batch.hasUsableImages {
+                                                appendPhotoData(batch.images, pasteNotice: batch.notice)
+                                            } else {
+                                                photoPasteNotice = batch.notice ?? "未能读取剪贴板中的图片，请重试"
+                                            }
+                                        }
+                                    }
+                                }
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+                                .tint(AppGlassTheme.centerAccent)
+                                .disabled(isAddingPhotos)
+                                .accessibilityLabel("粘贴剪贴板图片")
+                            }
+                        }
+                    } header: {
+                        Text("照片（\(photos.count) 张）")
+                    } footer: {
+                        if let photoPasteNotice, !photoPasteNotice.isEmpty {
+                            Text(photoPasteNotice)
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    Section("标签（用顿号或逗号分隔）") {
+                        TextField("情绪", text: $moodText)
+                            .focused($focusedField, equals: .mood)
+                            .id(Field.mood)
+                        TextField("主题", text: $topicsText)
+                            .focused($focusedField, equals: .topics)
+                            .id(Field.topics)
+                        TextField("人物", text: $peopleText)
+                            .focused($focusedField, equals: .people)
+                            .id(Field.people)
+                    }
+                }
+                .appGlassListCanvas()
+                .background(KeyboardDismissOnTap())
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: focusedField) { _, field in
+                    guard let field else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                        withAnimation(.easeOut(duration: 0.22)) {
+                            proxy.scrollTo(field, anchor: .center)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("补记日记")
+            .photosPicker(
+                isPresented: $showPhotoPicker,
+                selection: $selectedPhotoItems,
+                maxSelectionCount: 9,
+                matching: .images
+            )
+            .onChange(of: selectedPhotoItems) { _, items in
+                guard !items.isEmpty else { return }
+                isAddingPhotos = true
+                Task {
+                    var loadedData: [Data] = []
+                    for item in items {
+                        if let data = try? await item.loadTransferable(type: Data.self) {
+                            loadedData.append(data)
+                        }
+                    }
+                    let finalLoaded = loadedData
+                    await MainActor.run {
+                        selectedPhotoItems = []
+                        if finalLoaded.isEmpty {
+                            isAddingPhotos = false
+                            photoPasteNotice = "没能读取选中的照片"
+                        } else {
+                            appendPhotoData(finalLoaded, pasteNotice: nil)
+                        }
+                    }
+                }
+            }
+            .fullScreenCover(item: $viewerRequest) { req in
+                DiaryPhotoViewerSheet(request: req)
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("完成") {
+                        focusedField = nil
+                        dismissDiaryKeyboard()
+                    }
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") {
+                        for tempName in addedTempFileNames {
+                            DiaryPhotoStore.deleteLocalFile(fileName: tempName)
+                        }
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        dismissDiaryKeyboard()
+                        diaryStore.createBackdatedEntry(
+                            dayKey: targetDayKey,
+                            text: text,
+                            mood: splitTags(moodText),
+                            topics: splitTags(topicsText),
+                            people: splitTags(peopleText),
+                            photos: photos
                         )
                         dismiss()
                     }

@@ -31,6 +31,7 @@ type AnalysisReport struct {
 	BodyMarkdown string
 	CreatedAt    int64
 	ReadAt       sql.NullInt64
+	ReportSeq    int64
 }
 
 type ConsumptionCandidate struct {
@@ -72,6 +73,8 @@ type DailySpending struct {
 	TxCount            int64
 	CategoryTotalsJson string
 	UpdatedAt          int64
+	SourceID           string
+	Version            int64
 }
 
 type DiaryEntry struct {
@@ -92,6 +95,21 @@ type DiaryEntry struct {
 	ServerSeq       int64
 }
 
+type FinanceSyncWindow struct {
+	LedgerID      string
+	Kind          string
+	SourceID      string
+	LastVersion   int64
+	WindowStart   string
+	WindowEnd     string
+	Timezone      string
+	TotalCount    int64
+	IncludedCount int64
+	Complete      int64
+	CommitID      string
+	UpdatedAt     int64
+}
+
 type FinanceTxIndex struct {
 	ID          string
 	DayKey      string
@@ -104,6 +122,8 @@ type FinanceTxIndex struct {
 	Platform    string
 	Source      string
 	UpdatedAt   int64
+	SourceID    string
+	Version     int64
 }
 
 type IrecorderDay struct {
@@ -141,9 +161,41 @@ type OssObjectIndex struct {
 	ErrorMsg     string
 }
 
+type OssScanCheckpoint struct {
+	Purpose      string
+	Prefix       string
+	Generation   int64
+	Marker       string
+	LastKey      string
+	LastEtag     string
+	ScannedCount int64
+	Status       string
+	UpdatedAt    int64
+}
+
 type ServerMetum struct {
 	Key   string
 	Value string
+}
+
+type ServiceJob struct {
+	ID              string
+	JobType         string
+	ScopeKey        string
+	IdempotencyKey  string
+	Status          string
+	Attempts        int64
+	MaxAttempts     int64
+	NextRunAt       int64
+	LeaseOwner      string
+	LeaseVersion    int64
+	LeaseExpiresAt  int64
+	PaidCallStarted int64
+	ErrorCategory   string
+	ErrorDetail     string
+	ResultRef       string
+	CreatedAt       int64
+	UpdatedAt       int64
 }
 
 type WorkSessionCard struct {
@@ -162,6 +214,7 @@ type WorkSessionCard struct {
 	SourceKeysJson string
 	CreatedAt      int64
 	UpdatedAt      int64
+	SegmentKey     string
 }
 
 type XiaoerDailyAsset struct {

@@ -185,6 +185,7 @@ struct DiaryDayPageView: View {
     let onDeleteFragment: (DiaryEntry) -> Void
     let onTapPhoto: ([DiaryPhoto], Int) -> Void
     let onEditDigest: (String) -> Void
+    var onAddFragment: ((String) -> Void)? = nil
 
     @State private var showOverwriteConfirm = false
     @State private var copiedRaw = false
@@ -233,6 +234,16 @@ struct DiaryDayPageView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if let onAddFragment {
+                        Button {
+                            onAddFragment(dayKey)
+                        } label: {
+                            Label("补记", systemImage: "plus")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("补记这一天")
+                    }
                     if !fragments.isEmpty {
                         Button {
                             let text = DiaryDigestHelper.formatRawCopyText(dayKey: dayKey, fragments: fragments)

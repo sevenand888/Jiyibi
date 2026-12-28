@@ -474,6 +474,19 @@ enum DiaryAI {
     static let asrTestExpectedPhrase = "正在测试语音转文字的音频，作者微信hs888p"
     static let asrTestKeywords = ["测试", "语音转文字"]
     static let asrTestNoTextMessage = "接口通但没转出文字，可能协议选错"
+    static let asrTestSuspiciousReplyMessage = "疑似聊天回复，可能协议选错或商家不支持音频"
+    static let asrTestMaxLengthRatio = 2.0
+    static let asrTestRefusalPhrases = [
+        "无法", "不能处理", "不支持音频", "无法识别音频",
+        "没有看到", "没看到", "看不到", "未看到",
+        "没有收到", "没收到", "未收到",
+        "听不到", "听不见", "没有听到", "没听到", "未听到",
+        "没有音频", "没音频", "未提供音频", "未检测到音频",
+        "没有上传", "没上传", "未上传",
+        "请上传", "请提供", "请发送",
+        "抱歉", "不好意思",
+        "no audio", "cannot hear", "can't hear", "unable to",
+    ]
 
     static func asrTestComparisonLines(transcript: String) -> (expected: String, actual: String) {
         let displayActual = transcript.isEmpty ? "（空文本）" : transcript
@@ -659,7 +672,9 @@ enum DiaryAI {
         return wav
     }
 
-    /// Evaluates a transcription result against expected test keywords (`测试` / `语音转文字`).
+    /// Evaluates a transcription result against expected test phrase rules:
+    /// rejects empty replies, refusal/chatty replies, replies much longer than the reference phrase,
+    /// and text missing all expected keywords (`测试` / `语音转文字`).
     static func evaluateASRTestTranscript(_ rawText: String, modelLabel: String, elapsedMs: Int) -> AITestResult {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty {
@@ -667,6 +682,24 @@ enum DiaryAI {
                 success: false,
                 message: "\(asrTestNoTextMessage)（\(modelLabel)，\(elapsedMs) ms）",
                 transcript: "",
+                elapsedMs: elapsedMs
+            )
+        }
+        let lower = text.lowercased()
+        if let refused = asrTestRefusalPhrases.first(where: { lower.contains($0.lowercased()) }) {
+            return AITestResult(
+                success: false,
+                message: "\(asrTestSuspiciousReplyMessage)（\(modelLabel)，\(elapsedMs) ms；含「\(refused)」）",
+                transcript: text,
+                elapsedMs: elapsedMs
+            )
+        }
+        let maxExpectedLength = Int((Double(asrTestExpectedPhrase.count) * asrTestMaxLengthRatio).rounded(.up))
+        if text.count > maxExpectedLength {
+            return AITestResult(
+                success: false,
+                message: "\(asrTestSuspiciousReplyMessage)（\(modelLabel)，\(elapsedMs) ms；回复过长，\(text.count) 字）",
+                transcript: text,
                 elapsedMs: elapsedMs
             )
         }
@@ -923,9 +956,6 @@ enum DiaryAI {
         protocolKind: CustomASRProtocol,
         timeout: TimeInterval
     ) throws -> URLRequest {
-        if protocolKind == .qwenChatCompletions {
-            return try makeQwenASRRequest(url: url, apiKey: apiKey, modelName: modelName, audioData: audioData, timeout: timeout)
-        }
         if protocolKind == .chatCompletions {
             // OpenAI audio chat accepts raw Base64 and an explicit format.
             // https://developers.openai.com/api/docs/guides/audio-chat-completions
